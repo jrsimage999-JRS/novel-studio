@@ -1,0 +1,3442 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>小說工作室資料庫（單機版）</title>
+  <style>
+    :root{
+      --bg:#0b0f14;
+      --card:#121824;
+      --muted:#8aa0b6;
+      --text:#e7eef7;
+      --line:#233044;
+      --accent:#7bdcff;
+      --accent2:#b7ffb0;
+      --warn:#ffd27b;
+      --bad:#ff7b8a;
+      --good:#7bffbf;
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+      --radius:16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    *{box-sizing:border-box}
+    html, body{height:100%}
+    body{
+      margin:0;
+      font-family:var(--sans);
+      color:var(--text);
+      background:
+        radial-gradient(1100px 600px at 18% 0%, rgba(123,220,255,.10), transparent 60%),
+        radial-gradient(900px 500px at 92% 18%, rgba(183,255,176,.08), transparent 55%),
+        var(--bg);
+    }
+    header{
+      position:sticky; top:0; z-index:20;
+      backdrop-filter: blur(12px);
+      background: rgba(11,15,20,.78);
+      border-bottom:1px solid rgba(35,48,68,.6);
+    }
+    .topbar{
+      max-width:1500px; margin:0 auto; padding:12px 16px;
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+      flex-wrap:wrap;
+    }
+    .brand{
+      display:flex; align-items:center; gap:10px;
+      font-weight:900;
+      letter-spacing:.2px;
+    }
+    .pill{
+      font-size:12px; color:var(--muted);
+      border:1px solid rgba(35,48,68,.8);
+      padding:4px 8px; border-radius:999px;
+      white-space:nowrap;
+    }
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    button, .btn{
+      border:1px solid rgba(35,48,68,.9);
+      background: rgba(18,24,36,.8);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      transition: transform .04s ease, border-color .12s ease, background .12s ease;
+      font-weight:750;
+      line-height:1;
+    }
+    button:hover{border-color: rgba(123,220,255,.8)}
+    button:active{transform: translateY(1px)}
+    button:disabled{opacity:.45; cursor:not-allowed}
+    .btn-primary{border-color: rgba(123,220,255,.9); background: rgba(123,220,255,.12)}
+    .btn-good{border-color: rgba(183,255,176,.9); background: rgba(183,255,176,.10)}
+    .btn-warn{border-color: rgba(255,210,123,.9); background: rgba(255,210,123,.10)}
+    .btn-bad{border-color: rgba(255,123,138,.9); background: rgba(255,123,138,.10)}
+    .btn-ghost{background: rgba(11,15,20,.25)}
+    input, select, textarea{
+      width:100%;
+      background: rgba(11,15,20,.62);
+      border:1px solid rgba(35,48,68,.92);
+      color:var(--text);
+      border-radius:12px;
+      padding:10px 10px;
+      outline:none;
+      font-size:14px;
+    }
+    textarea{min-height:110px; resize: vertical}
+    label{display:block; font-size:12px; color:var(--muted); margin:10px 0 6px}
+    .container{
+      max-width:1500px; margin:0 auto; padding:14px 16px 22px 16px;
+      display:grid; grid-template-columns: 340px 420px 1fr; gap:12px;
+      min-height: calc(100vh - 72px);
+    }
+    @media (max-width: 1240px){
+      .container{grid-template-columns: 1fr; }
+    }
+    .card{
+      background: rgba(18,24,36,.76);
+      border:1px solid rgba(35,48,68,.86);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      min-height: 160px;
+    }
+    .card h2{
+      margin:0; padding:12px 14px;
+      border-bottom:1px solid rgba(35,48,68,.55);
+      font-size:15px;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .card .body{padding:12px 14px}
+    .muted{color:var(--muted); font-size:12px; line-height:1.35}
+    .tabs{
+      display:flex; gap:8px; flex-wrap:wrap;
+      padding:10px 14px;
+      border-bottom:1px solid rgba(35,48,68,.55);
+      background: rgba(11,15,20,.22);
+    }
+    .tab{
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid rgba(35,48,68,.86);
+      background: rgba(11,15,20,.25);
+      font-size:12px;
+      color: var(--muted);
+      cursor:pointer;
+      user-select:none;
+      transition: border-color .12s ease, transform .04s ease, color .12s ease;
+      white-space:nowrap;
+    }
+    .tab:hover{border-color: rgba(123,220,255,.75)}
+    .tab:active{transform: translateY(1px)}
+    .tab.active{
+      color: rgba(231,238,247,.95);
+      border-color: rgba(123,220,255,.95);
+      background: rgba(123,220,255,.10);
+    }
+    .split{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+    .split > *{flex:1}
+    .mini-kpi{
+      display:grid; grid-template-columns: repeat(3,1fr); gap:10px; margin-top:10px;
+    }
+    .mini{
+      border:1px dashed rgba(35,48,68,.9);
+      background: rgba(11,15,20,.35);
+      border-radius:14px;
+      padding:10px;
+    }
+    .mini b{display:block; font-size:14px}
+    .mini span{font-size:12px; color:var(--muted)}
+    .list{display:flex; flex-direction:column; gap:10px}
+    .item{
+      border:1px solid rgba(35,48,68,.86);
+      background: rgba(11,15,20,.34);
+      border-radius:14px;
+      padding:10px;
+    }
+    .item .top{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .item h4{margin:0; font-size:14px; line-height:1.2}
+    .badge{
+      font-size:11px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(35,48,68,.86);
+      color:var(--muted);
+      background: rgba(18,24,36,.55);
+      white-space:nowrap;
+    }
+    .badge.draft{border-color: rgba(255,210,123,.9); color: rgba(255,210,123,.95)}
+    .badge.revise{border-color: rgba(123,220,255,.9); color: rgba(123,220,255,.95)}
+    .badge.final{border-color: rgba(123,255,191,.9); color: rgba(123,255,191,.95)}
+    .badge.todo{border-color: rgba(255,210,123,.9); color: rgba(255,210,123,.95)}
+    .badge.doing{border-color: rgba(123,220,255,.9); color: rgba(123,220,255,.95)}
+    .badge.done{border-color: rgba(123,255,191,.9); color: rgba(123,255,191,.95)}
+    .badge.drop{border-color: rgba(255,123,138,.8); color: rgba(255,123,138,.95)}
+    .meta{
+      margin-top:8px;
+      display:flex; flex-wrap:wrap; gap:8px;
+      color: rgba(231,238,247,.86);
+      font-size:12px;
+    }
+    .tag{
+      font-size:11px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(35,48,68,.86);
+      color:var(--muted);
+      background: rgba(18,24,36,.55);
+    }
+    .small{font-size:12px; color:var(--muted)}
+    .empty{
+      padding:22px 14px;
+      border:1px dashed rgba(35,48,68,.9);
+      border-radius:14px;
+      background: rgba(11,15,20,.25);
+      color:var(--muted);
+      text-align:center;
+    }
+
+    /* Editor */
+    .editorWrap{display:flex; flex-direction:column; gap:10px}
+    .editorTop{
+      display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+      padding:10px 14px;
+      border-bottom:1px solid rgba(35,48,68,.55);
+      background: rgba(11,15,20,.22);
+    }
+    .editorTop .left{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+    .editorTop .right{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+    .mono{font-family:var(--mono)}
+    .editor{
+      width:100%;
+      min-height: 48vh;
+      border-radius: 14px;
+      padding:12px;
+      background: rgba(11,15,20,.55);
+      border:1px solid rgba(35,48,68,.9);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+      color: rgba(231,238,247,.92);
+      outline:none;
+      white-space: pre-wrap;
+    }
+    .progress{
+      height:10px;
+      border-radius:999px;
+      background: rgba(35,48,68,.65);
+      border:1px solid rgba(35,48,68,.85);
+      overflow:hidden;
+    }
+    .bar{
+      height:100%;
+      width:0%;
+      background: linear-gradient(90deg, rgba(123,220,255,.95), rgba(183,255,176,.95));
+      border-radius:999px;
+      transition: width .2s ease;
+    }
+
+    /* Dialogs */
+    dialog{
+      border:none;
+      border-radius: 18px;
+      background: rgba(18,24,36,.97);
+      color: var(--text);
+      width: min(980px, calc(100% - 24px));
+      box-shadow: var(--shadow);
+      padding:0;
+    }
+    dialog::backdrop{background: rgba(0,0,0,.55)}
+    .modal-head{
+      padding:14px 14px 12px 14px;
+      border-bottom:1px solid rgba(35,48,68,.55);
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .modal-head b{font-size:14px}
+    .modal-body{padding:14px}
+    .modal-foot{
+      padding:12px 14px 14px 14px;
+      border-top:1px solid rgba(35,48,68,.55);
+      display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;
+    }
+
+    .toast{
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      background: rgba(18,24,36,.92);
+      border:1px solid rgba(35,48,68,.9);
+      border-radius: 14px;
+      padding:10px 12px;
+      color: var(--text);
+      box-shadow: var(--shadow);
+      max-width: 420px;
+      display:none;
+      z-index: 999;
+    }
+    .toast.show{display:block; animation: pop .16s ease}
+    @keyframes pop{from{transform:translateY(6px); opacity:.3} to{transform:translateY(0); opacity:1}}
+
+    .kbd{
+      font-family: var(--mono);
+      font-size:11px;
+      padding:2px 6px;
+      border-radius:8px;
+      border:1px solid rgba(35,48,68,.86);
+      background: rgba(11,15,20,.35);
+      color: rgba(231,238,247,.85);
+    }
+    .dangerZone{
+      border:1px solid rgba(255,123,138,.55);
+      background: rgba(255,123,138,.06);
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .grid2{display:grid; grid-template-columns: 1fr 1fr; gap:10px}
+    @media (max-width: 980px){
+      .grid2{grid-template-columns:1fr}
+    }
+    .hint{
+      border-left: 3px solid rgba(123,220,255,.75);
+      padding:8px 10px;
+      background: rgba(123,220,255,.06);
+      border-radius: 12px;
+      color: rgba(231,238,247,.86);
+      font-size:12px;
+      line-height:1.4;
+    }
+    .outlineNode{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .outlineNode .left{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      min-width:0;
+    }
+    .outlineNode .title{
+      overflow:hidden; text-overflow: ellipsis; white-space:nowrap;
+    }
+    .iconbtn{padding:8px 10px; border-radius:12px; font-weight:800}
+    .searchBox{min-width: 320px}
+    .noteBox{min-height: 120px}
+    .divider{height:1px; background: rgba(35,48,68,.55); margin:10px 0}
+  
+  
+  .projBanner{
+    position:relative;
+    display:flex;
+    gap:12px;
+    padding:12px;
+    border-radius:14px;
+    overflow:hidden;
+    /* glass */
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.18);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .projBanner:before{
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:
+      radial-gradient(900px 220px at 20% 0%, rgba(255,255,255,.18), transparent 60%),
+      linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+  }
+  .projBanner *{ position:relative; } /* keep text above the overlay */
+
+  .projCover{
+    width:86px;
+    height:108px;
+    border-radius:12px;
+    border: 1px dashed rgba(255,255,255,.25);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    flex:0 0 auto;
+    background: rgba(255,255,255,.06);
+  }
+  .projCover img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .coverPh{ font-size:12px; color: rgba(255,255,255,.75); text-align:center; padding:8px; line-height:1.2; }
+
+  .projMeta{ min-width:0; }
+  .projTitle{
+    font-weight:850;
+    font-size:14px;
+    line-height:1.2;
+    color: rgba(255,255,255,.96);
+    text-shadow: 0 1px 0 rgba(0,0,0,.25);
+  }
+  .projLine{
+    font-size:12px;
+    margin-top:4px;
+    color: rgba(255,255,255,.78);
+    text-shadow: 0 1px 0 rgba(0,0,0,.25);
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
+  }
+  .projLine b{ color: rgba(255,255,255,.92); }
+
+  .projActions{ margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; }
+  .coverMini{
+    width:90px;
+    height:120px;
+    border-radius:12px;
+    border: 1px solid rgba(255,255,255,.18);
+    object-fit:cover;
+    background: rgba(255,255,255,.06);
+  }
+
+
+
+    /* Reader (page-by-page) */
+    #readerModal{
+      width: min(980px, calc(100% - 24px));
+      max-width: 980px;
+      height: min(92vh, 980px);
+    }
+    .readerWrap{ display:flex; flex-direction:column; gap:12px; height:100%; }
+    .readerTop{
+      display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+    }
+    .readerTop .topSelect{
+      min-width: 180px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.18);
+      color: var(--text);
+    }
+    .readerTop .miniBtn{ padding: 8px 10px; border-radius: 12px; }
+    .spacer{flex:1 1 auto;}
+    .readerBody{
+      flex: 1 1 auto;
+      overflow:auto;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      padding: 14px 12px;
+    }
+    .readerHead{
+      display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      margin-bottom: 12px;
+    }
+    .readerPaper{
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background:
+        radial-gradient(900px 260px at 20% 0%, rgba(255,255,255,.06), transparent 60%),
+        rgba(0,0,0,.10);
+      padding: 16px 14px;
+      box-shadow: 0 10px 26px rgba(0,0,0,.18);
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    .readerTitle{
+      font-weight: 920;
+      font-size: 18px;
+      line-height: 1.25;
+      margin: 0 0 10px 0;
+      color: rgba(255,255,255,.96);
+      text-shadow: 0 1px 0 rgba(0,0,0,.25);
+    }
+    .readerMetaLine{
+      font-size: 12px;
+      color: rgba(255,255,255,.74);
+      margin-bottom: 10px;
+    }
+    .readerText{
+      font-size: var(--readerSize, 16px);
+      line-height: var(--readerLine, 1.85);
+      color: rgba(255,255,255,.88);
+      white-space: pre-wrap;
+      word-break: break-word;
+      letter-spacing: .2px;
+    }
+    .readerEmpty{
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px dashed rgba(255,255,255,.16);
+      color: rgba(255,255,255,.70);
+      background: rgba(255,255,255,.04);
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    @media (max-width:760px){
+      #readerModal{ height: 92vh; width: calc(100% - 16px); }
+      .readerTop .topSelect{ min-width: 140px; }
+      .readerPaper{ padding: 14px 12px; }
+      .readerTitle{ font-size: 16px; }
+    }
+
+</style>
+</head>
+
+<body>
+<header>
+  <div class="topbar">
+    <div class="brand">
+      <span>小說工作室資料庫</span>
+      <span class="pill">單檔・離線・專業系統</span>
+      <span class="pill">稿件 / 大綱 / 角色 / 世界觀 / 時間線 / 任務</span>
+    </div>
+
+    <div class="row" style="flex:1; justify-content:flex-end;">
+      <select id="projectSelect" style="max-width:260px"></select>
+      <button class="btn-primary" id="btnNewProject">＋新小說</button>
+
+      <input class="searchBox" id="globalSearch" placeholder="全域搜尋：稿件/筆記/角色/世界觀/時間線/任務" />
+
+      <button class="btn" id="btnTemplates">模板</button>
+      <button class="btn" id="btnImport">匯入</button>
+      <button class="btn" id="btnExport">匯出 JSON</button>
+      <button class="btn" id="btnExportNoImg">匯出 JSON（不含圖片）</button>
+      <button class="btn-good" id="btnExportMD">匯出稿件 MD</button>
+      <button class="btn-good" id="btnExportStoryboard">匯出分鏡 MD</button>
+      <button class="btn" id="btnExportPromptPack">匯出 Prompt Pack</button>
+      <button class="btn-warn" id="btnConsistency">一致性檢查</button>
+      <button class="btn" id="btnReader" title="像讀書一樣逐頁閱讀稿件">閱讀</button>
+      <button class="btn-warn" id="btnPrint">列印/存 PDF</button>
+      <button class="btn-bad" id="btnAbout">說明</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- LEFT -->
+  <section class="card" id="leftCard">
+    <h2>
+      <span>導覽</span>
+      <span class="small">快捷鍵：<span class="kbd">Ctrl/⌘</span> + <span class="kbd">S</span></span>
+    </h2>
+
+    <div class="tabs" id="tabs">
+      <div class="tab active" data-tab="manuscript">稿件</div>
+      <div class="tab" data-tab="outline">大綱</div>
+      <div class="tab" data-tab="characters">角色</div>
+      <div class="tab" data-tab="world">世界觀</div>
+      <div class="tab" data-tab="timeline">時間線</div>
+      <div class="tab" data-tab="tasks">任務</div>
+      <div class="tab" data-tab="research">資料</div>
+      <div class="tab" data-tab="settings">設定</div>
+    </div>
+
+    <div class="body">
+      <div id="leftPane"></div>
+    </div>
+  </section>
+
+  <!-- MID -->
+  <section class="card" id="midCard">
+    <h2>
+      <span id="midTitle">清單</span>
+      <span class="row" style="gap:8px">
+        <button class="btn-primary" id="btnAddPrimary">＋新增</button>
+      </span>
+    </h2>
+    <div class="body">
+      <div id="midPane"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT -->
+  <section class="card" id="rightCard">
+    <h2>
+      <span id="editorTitle">編輯器</span>
+      <span class="small" id="saveState">未選擇任何內容</span>
+    </h2>
+
+    <div class="editorTop">
+      <div class="left">
+        <span class="badge" id="docTypeBadge">—</span>
+        <span class="badge" id="statusBadge">—</span>
+        <span class="badge mono" id="idBadge">ID:—</span>
+        <span class="badge mono" id="saveBadge">未儲存</span>
+      </div>
+      <div class="right">
+        <button class="btn" id="btnSnapshot">存快照</button>
+        <button class="btn" id="btnHistory">版本</button>
+        <button class="btn-good" id="btnQuickSave">快存</button>
+      </div>
+    </div>
+
+    <div class="body editorWrap">
+      <div id="editorPane"></div>
+
+      <div class="hint" id="bottomHint">
+        專業不是把功能堆滿，是「你找得到、查得出、改得回來」。這套就是為了讓你少踩坑。
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<input id="fileInput" type="file" accept="application/json" hidden />
+<input id="coverInput" type="file" accept="image/*" hidden />
+<div class="toast" id="toast"></div>
+
+<!-- Project Modal -->
+<dialog id="projectModal">
+  <div class="modal-head">
+    <b id="projectModalTitle">新小說</b>
+    <button class="btn-bad" id="btnCloseProjectModal">關閉</button>
+  </div>
+  <div class="modal-body">
+    <div class="grid2">
+      <div>
+        <label>小說名稱</label>
+        <input id="pName" placeholder="例如：沐泉閣：冷玥篇 / 龍轅鋒 / 師父說我命有劫" />
+      </div>
+      <div>
+        <label>類型 / 風格</label>
+        <input id="pGenre" placeholder="例如：仙俠、校園格鬥、懸疑、都會、輕小說" />
+      </div>
+    </div>
+
+    <label>一句話賣點（Logline）</label>
+    <textarea id="pLogline" placeholder="例如：一個把命理當武功的人，靠『太易六甲衍訣』闖進被遺忘的天機局。"></textarea>
+
+    <div class="grid2">
+      <div>
+        <label>視角 / 人稱（POV）</label>
+        <input id="pPOV" placeholder="例如：第一人稱 / 第三人稱限知" />
+      </div>
+      <div>
+        <label>時態</label>
+        <input id="pTense" placeholder="例如：過去式 / 現在式" />
+      </div>
+    </div>
+
+    <label>主題 / 核心命題</label>
+    <textarea id="pTheme" placeholder="例如：命運到底能不能改？代價是什麼？"></textarea>
+
+    
+    <label>封面（可選）</label>
+    <div class="split" style="gap:12px; align-items:flex-start;">
+      <img id="pCoverPreview" class="coverMini" alt="封面預覽" />
+      <div style="flex:1; min-width:0;">
+        <div class="muted" style="font-size:12px; margin-bottom:6px;">你可以選擇：上傳封面（會壓縮存本機），或填封面 URL（最省空間）。</div>
+        <label class="muted" style="font-size:12px;">封面 URL</label>
+        <input id="pCoverUrl" placeholder="https://...（可留空）" />
+        <div style="height:8px"></div>
+        <label class="muted" style="font-size:12px;">上傳封面</label>
+        <input id="pCoverFile" type="file" accept="image/*" />
+        <div class="projActions">
+          <button class="btn" type="button" id="btnClearCover">清除封面</button>
+        </div>
+      </div>
+    </div>
+    <div style="height:10px"></div>
+<div class="hint">
+      寫清楚不是束縛，是避免你在第 30 章才發現第 3 章的設定打臉你自己。
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn-good" id="btnSaveProject">儲存</button>
+  </div>
+</dialog>
+
+<!-- Templates Modal -->
+<dialog id="tplModal">
+  <div class="modal-head">
+    <b>模板（把重工變成流程）</b>
+    <button class="btn-bad" id="btnCloseTpl">關閉</button>
+  </div>
+  <div class="modal-body">
+    <div class="grid2">
+      <button class="btn-primary" id="tplStarter">建立起手式（章/場景/角色/規則/事件/任務）</button>
+      <button class="btn-primary" id="tplSceneBeats">場景卡（目標/衝突/轉折/結果）</button>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <button class="btn-primary" id="tplCharacterSheet">角色卡（需求/恐懼/秘密/弧線）</button>
+      <button class="btn-primary" id="tplWorldBible">世界觀規則（規則/禁忌/成本）</button>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <button class="btn-primary" id="tplTimelineEvent">時間線事件模板</button>
+      <button class="btn-primary" id="tplTaskPipeline">修稿任務流程（ToDo/Doing/Done）</button>
+    </div>
+    <div style="height:10px"></div>
+    <div class="hint">模板只會新增，不會刪掉你原本的內容。</div>
+  </div>
+</dialog>
+
+<!-- About Modal -->
+<dialog id="aboutModal">
+  <div class="modal-head">
+    <b>說明</b>
+    <button class="btn-bad" id="btnCloseAbout">關閉</button>
+  </div>
+  <div class="modal-body">
+    <div class="hint">
+      這是「單機離線」小說工作室：你可以在同一個小說專案內管理
+      <b>稿件（章/場景）</b>、<b>大綱卡</b>、<b>角色</b>、<b>世界觀</b>、<b>時間線</b>、<b>任務</b>、<b>資料</b>。
+      <br><br>
+      <b>重要</b>：請養成按「匯出 JSON」備份的習慣。你清 Safari 資料時，它不會替你保留你的靈感。
+    </div>
+  </div>
+</dialog>
+
+<!-- History Modal -->
+<dialog id="historyModal">
+  <div class="modal-head">
+    <b>版本（快照）</b>
+    <button class="btn-bad" id="btnCloseHistory">關閉</button>
+  </div>
+  <div class="modal-body">
+    <div class="muted">快照是你手動存一份「現在版本」。可以救你，也可以證明你真的寫過。</div>
+    <div style="height:10px"></div>
+    <div id="historyList" class="list"></div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn" id="btnClearHistory">清空此項目快照</button>
+  </div>
+</dialog>
+
+<!-- Consistency Modal -->
+<dialog id="consistencyModal">
+  <div class="modal-head">
+    <b>一致性檢查報告</b>
+    <div class="split" style="gap:8px">
+      <button class="btn" id="btnCopyConsistency">複製</button>
+      <button class="btn-good" id="btnDownloadConsistency">下載 MD</button>
+      <button class="btn-bad" id="btnCloseConsistency">關閉</button>
+    </div>
+  </div>
+  <div class="modal-body">
+    <pre id="consistencyText" style="white-space:pre-wrap;margin:0;font-family:ui-monospace,Menlo,monospace;background:rgba(18,24,36,.7);padding:14px;border-radius:14px;border:1px solid rgba(35,48,68,.85)"></pre>
+  </div>
+</dialog>
+
+
+<!-- Reader Modal -->
+<dialog id="readerModal">
+  <div class="modal-head">
+    <b>閱讀模式（逐頁）</b>
+    <div class="split" style="gap:8px">
+      <button class="btn" id="btnReaderOpenInEditor">在編輯器開啟此頁</button>
+      <button class="btn-bad" id="btnCloseReader">關閉</button>
+    </div>
+  </div>
+  <div class="modal-body" style="height: calc(92vh - 140px);">
+    <div class="readerWrap" style="--readerSize:16px; --readerLine:1.85;">
+      <div class="readerTop">
+        <span class="badge">範圍</span>
+        <select id="readerScope" class="topSelect" style="min-width:150px">
+          <option value="all">全書（章/場依序）</option>
+          <option value="chapter">單章（只看本章場景）</option>
+          <option value="current">目前選取（單頁）</option>
+        </select>
+
+        <span class="badge" id="readerChapterBadge">章節</span>
+        <select id="readerChapter" class="topSelect"></select>
+
+        <span class="badge">頁</span>
+        <select id="readerPage" class="topSelect"></select>
+
+        <button class="btn miniBtn" id="btnPrevPage" title="上一頁（←）">← 上一頁</button>
+        <button class="btn miniBtn" id="btnNextPage" title="下一頁（→）">下一頁 →</button>
+
+        <span class="spacer"></span>
+
+        <button class="btn miniBtn" id="btnReaderSmaller" title="字體變小">A-</button>
+        <button class="btn miniBtn" id="btnReaderBigger" title="字體變大">A+</button>
+      </div>
+
+      <div class="readerBody" id="readerBody"></div>
+      <div class="muted">提示：可用鍵盤 ← / → 翻頁；Esc 關閉。閱讀只讀，不會打斷你輸入法。</div>
+    </div>
+  </div>
+</dialog>
+
+
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const LS_CUR = "novel_studio_current_project_v2";
+  const DB_NAME = "novel_studio_v2";
+  const DB_VER = 2;
+
+  const toast = (msg) => {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._tm);
+    toast._tm = setTimeout(() => t.classList.remove("show"), 2200);
+  };
+
+  const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[ch]));
+
+  const uid = () => (crypto?.randomUUID?.() ?? (Math.random().toString(16).slice(2) + Date.now().toString(16)));
+  const now = () => Date.now();
+
+  function toTags(str){ return (str || "").split(",").map(x => x.trim()).filter(Boolean); }
+  function fromTags(arr){ return (arr || []).join(", "); }
+
+  function wordCount(text){
+    const s = (text || "").trim();
+    if (!s) return 0;
+    const noSpace = s.replace(/\s+/g, "");
+    const hasCJK = /[\u4e00-\u9fff]/.test(noSpace);
+    if (hasCJK) return noSpace.length;
+    return s.split(/\s+/).filter(Boolean).length;
+  }
+
+  function debounce(fn, ms){
+    let t;
+    return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+  }
+
+
+
+  function fmtClock(ts){
+    const d = new Date(ts || Date.now());
+    const hh = String(d.getHours()).padStart(2,"0");
+    const mm = String(d.getMinutes()).padStart(2,"0");
+    const ss = String(d.getSeconds()).padStart(2,"0");
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  function setSaveBadgeText(txt){
+    const el = $("saveBadge");
+    if (!el) return;
+    el.textContent = txt || "—";
+  }
+
+  function markDirty(){
+    state.dirty = true;
+    setSaveBadgeText("未儲存");
+  }
+
+  function markSaved(){
+    state.dirty = false;
+    state.lastSavedAt = Date.now();
+    setSaveBadgeText("已儲存 " + fmtClock(state.lastSavedAt));
+  }
+
+  function projectBannerHTML(){
+    const p = currentProject();
+    if (!p) return "";
+    const cover = (p.coverUrl || p.coverData || "").trim();
+    const coverHTML = cover
+      ? `<img src="${escapeHtml(cover)}" alt="封面" />`
+      : `<div class="coverPh">封面<br/>（可選）</div>`;
+
+    const line = (label, v) => {
+      const val = (v||"").trim();
+      if (!val) return "";
+      return `<div class="projLine"><b>${escapeHtml(label)}</b> ${escapeHtml(val)}</div>`;
+    };
+
+    return `
+      <div class="projBanner">
+        <div class="projCover">${coverHTML}</div>
+        <div class="projMeta">
+          <div class="projTitle">${escapeHtml(p.name || "（未命名小說）")}</div>
+          ${line("類型：", p.genre)}
+          ${line("一句賣點：", p.logline)}
+          ${line("主題：", p.theme)}
+          <div class="projActions">
+            <button class="btn" id="btnEditProjectLeft" type="button">編輯小說</button>
+            <button class="btn" id="btnChangeCoverLeft" type="button">更換封面</button>
+          </div>
+        </div>
+      </div>
+      <div style="height:10px"></div>
+    `;
+  }
+
+
+  
+
+  function loadImgCfg(){
+    try{
+      const raw = localStorage.getItem(LS_IMGCFG);
+      if (!raw) return {...defaultImgCfg};
+      const v = JSON.parse(raw);
+      return {
+        maxSide: Number(v.maxSide || defaultImgCfg.maxSide),
+        quality: Number(v.quality || defaultImgCfg.quality),
+        format: (v.format === "image/jpeg" ? "image/jpeg" : "image/webp")
+      };
+    }catch{ return {...defaultImgCfg}; }
+  }
+
+  function saveImgCfg(cfg){
+    localStorage.setItem(LS_IMGCFG, JSON.stringify(cfg));
+  }
+
+  async function estimateStorage(){
+    try{
+      if (!navigator.storage?.estimate) return null;
+      return await navigator.storage.estimate();
+    }catch{ return null; }
+  }
+
+  function fmtBytes(n){
+    const x = Number(n||0);
+    if (!x) return "0 B";
+    const u = ["B","KB","MB","GB"]; let i=0; let v=x;
+    while (v>=1024 && i<u.length-1){ v/=1024; i++; }
+    return `${v.toFixed(i===0?0:1)} ${u[i]}`;
+  }
+
+  async function refreshStorageUI(){
+    const el = document.getElementById("storageStats");
+    if (!el) return;
+    const est = await estimateStorage();
+    if (!est){ el.textContent = "此瀏覽器不提供 storage estimate（iOS 有時就是這麼任性）。"; return; }
+    const usage = fmtBytes(est.usage);
+    const quota = fmtBytes(est.quota);
+    const pct = est.quota ? Math.min(100, Math.round((est.usage/est.quota)*100)) : 0;
+    el.textContent = `已使用：${usage} / 可用：${quota}（約 ${pct}%）`;
+  }
+
+  async function compressImageToDataURL(file, cfg){
+    const bmp = await createImageBitmap(file);
+    const maxSide = Math.max(256, Math.min(2048, Number(cfg.maxSide||768)));
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d", {alpha:false});
+    ctx.drawImage(bmp, 0, 0, w, h);
+    const mime = cfg.format || "image/webp";
+    const quality = Math.max(0.5, Math.min(0.95, Number(cfg.quality||0.82)));
+    const blob = await new Promise(res => canvas.toBlob(res, mime, quality));
+    return await new Promise((resolve, reject)=>{
+      const r = new FileReader();
+      r.onload = ()=> resolve(r.result);
+      r.onerror = ()=> reject(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+function readFileAsDataURL(file){
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderCharImgList(ent){
+    const box = $("c_imgList");
+    if (!box) return;
+    const imgs = ent?.images || [];
+    if (!imgs.length){
+      box.innerHTML = `<div class="empty">尚未加入圖片參考。建議上傳 1~5 張「同一角色」不同角度/表情的清晰圖。</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="list">
+        ${imgs.map(img => `
+          <div class="item" style="display:flex; gap:10px; align-items:center">
+            <img src="${img.dataUrl}" alt="ref" style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:1px solid rgba(35,48,68,.86)" />
+            <div style="flex:1; min-width:0">
+              <div style="font-weight:800; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${escapeHtml(img.name || "image")}</div>
+              <div class="muted">加入時間：${new Date(img.createdAt||Date.now()).toLocaleString("zh-Hant-TW",{hour12:false})}</div>
+            </div>
+            <button class="btn-bad" data-act="rmCharImg" data-id="${escapeHtml(img.id)}">移除</button>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  let db = null;
+
+  function openDB(){
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VER);
+
+      req.onupgradeneeded = () => {
+        const d = req.result;
+
+        if (!d.objectStoreNames.contains("projects")){
+          const projects = d.createObjectStore("projects", { keyPath: "id" });
+          projects.createIndex("by_updatedAt", "updatedAt", { unique:false });
+        }
+
+        if (!d.objectStoreNames.contains("docs")){
+          const docs = d.createObjectStore("docs", { keyPath: "id" });
+          docs.createIndex("by_project", "projectId", { unique:false });
+          docs.createIndex("by_project_parent", ["projectId","parentId"], { unique:false });
+          docs.createIndex("by_project_updatedAt", ["projectId","updatedAt"], { unique:false });
+        }
+
+        if (!d.objectStoreNames.contains("entities")){
+          const entities = d.createObjectStore("entities", { keyPath: "id" });
+          entities.createIndex("by_project_kind", ["projectId","kind"], { unique:false });
+          entities.createIndex("by_project_updatedAt", ["projectId","updatedAt"], { unique:false });
+        }
+
+        if (!d.objectStoreNames.contains("snapshots")){
+          const snapshots = d.createObjectStore("snapshots", { keyPath: "id" });
+          snapshots.createIndex("by_item", "itemKey", { unique:false });
+          snapshots.createIndex("by_item_createdAt", ["itemKey","createdAt"], { unique:false });
+        }
+      };
+
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function tx(storeNames, mode="readonly"){ return db.transaction(storeNames, mode); }
+
+  function getAll(storeName, indexName=null, query=null){
+    return new Promise((resolve, reject) => {
+      const t = tx([storeName], "readonly");
+      const s = t.objectStore(storeName);
+      const r = indexName ? s.index(indexName).getAll(query) : s.getAll();
+      r.onsuccess = () => resolve(r.result || []);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  function put(storeName, value){
+    return new Promise((resolve, reject) => {
+      const t = tx([storeName], "readwrite");
+      const s = t.objectStore(storeName);
+      const r = s.put(value);
+      r.onsuccess = () => resolve(true);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  function del(storeName, key){
+    return new Promise((resolve, reject) => {
+      const t = tx([storeName], "readwrite");
+      const s = t.objectStore(storeName);
+      const r = s.delete(key);
+      r.onsuccess = () => resolve(true);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  const state = {
+  dirty:false,
+  lastSavedAt:0,
+  isComposing:false,
+  _pendingCoverData:"",
+  _pendingCoverChanged:false,
+
+    tab: "manuscript",
+    projectId: null,
+    projects: [],
+    docs: [],
+    entities: [],
+    selected: { kind: null, id: null }, // kind: "doc" | "entity"
+    globalSearchQuery: ""
+  };
+
+  const DocTypeLabel = {
+    chapter: "章節",
+    scene: "場景",
+    outline: "大綱卡",
+    research: "資料",
+  };
+
+  const EntityKindLabel = {
+    character: "角色",
+    world: "世界觀",
+    timeline: "時間線",
+    task: "任務",
+  };
+
+  const StatusBadgeClass = {
+    Draft: "draft", Revise: "revise", Final: "final", Drop: "drop",
+    Todo: "todo", Doing: "doing", Done: "done"
+  };
+
+  function sortByPosThenTime(a,b){
+    const pa = a.pos ?? 0, pb = b.pos ?? 0;
+    if (pa !== pb) return pa - pb;
+    return (a.createdAt ?? 0) - (b.createdAt ?? 0);
+  }
+
+  function sortByUpdatedDesc(a,b){ return (b.updatedAt||0) - (a.updatedAt||0); }
+
+  function currentProject(){ return state.projects.find(p => p.id === state.projectId); }
+  function docById(id){ return state.docs.find(d => d.id === id); }
+  function entityById(id){ return state.entities.find(e => e.id === id); }
+
+  function itemKey(sel){
+    if (!sel?.kind || !sel?.id) return null;
+    return `${sel.kind}:${sel.id}`;
+  }
+
+  async function seedSample(){
+    const pid = uid();
+    const p = {
+      id: pid,
+      name: "示範小說（你可以刪）",
+      genre: "輕小說 / 奇幻",
+      logline: "把需求整理當作魔法的人，試圖把混亂世界整理成可執行的規格。",
+      pov: "第三人稱限知",
+      tense: "過去式",
+      theme: "秩序與混亂的代價",
+      createdAt: now(),
+      updatedAt: now()
+    };
+    await put("projects", p);
+
+    const ch1 = { id: uid(), projectId: pid, type:"chapter", parentId:null, title:"第 1 章：開場", content:"", tags:["開場"], status:"Draft", goal: 1200, pos: 1000, createdAt: now(), updatedAt: now() };
+    const sc1 = { id: uid(), projectId: pid, type:"scene", parentId: ch1.id, title:"場景：雨夜的茶館", content:"雨滴敲在玻璃上，像敲打著一個不願承認的決定。\n\n（把你要寫的東西丟進來。）", tags:["氛圍","茶館"], status:"Draft", goal: 800, pos: 1100, createdAt: now(), updatedAt: now() };
+    const out1 = { id: uid(), projectId: pid, type:"outline", parentId:null, title:"大綱卡：主要衝突", content:"主角要完成『整理世界』的能力，但每整理一次就失去一段記憶。\n\n- 目標：建立秩序\n- 代價：失去自我\n- 反轉：秩序本身是更大的牢籠", tags:["核心","衝突"], status:"Draft", goal: 0, prompts:{ comic:"", animation:"", style:"", negative:"" }, shotlist:"", pos: 1200, createdAt: now(), updatedAt: now() };
+    const rs = { id: uid(), projectId: pid, type:"research", parentId:null, title:"資料：你查到的東西", content:"把研究、引用、靈感、剪貼下來的句子放這。", tags:["研究"], status:"Draft", goal: 0, prompts:{ comic:"", animation:"", style:"", negative:"" }, shotlist:"", pos: 1400, createdAt: now(), updatedAt: now() };
+
+    await put("docs", ch1);
+    await put("docs", sc1);
+    await put("docs", out1);
+    await put("docs", rs);
+
+    // entities
+    const c1 = {
+      id: uid(), projectId: pid, kind:"character", title:"主角（先放個位置）",
+      tags:["主角"], status:"Draft",
+      fields:{ age:"", gender:"", appearance:"", personality:"", goal:"", fear:"", secret:"", arc:"", relationships:"" },
+      note:"（角色備忘：需求、缺陷、秘密、弧線。）",
+      createdAt: now(), updatedAt: now()
+    };
+    const w1 = {
+      id: uid(), projectId: pid, kind:"world", title:"世界規則：能力的代價",
+      tags:["規則","成本"], status:"Draft",
+      fields:{ category:"rule", rule:"每次施展『整理』就失去一段記憶。", taboo:"若整理『人』，會觸發不可逆的反噬。", cost:"記憶、身份、關係", glossary:"整理：把混亂映射成可執行規格（故事中的魔法）。" },
+      note:"（把規則寫清楚，不然你後面必然被自己打臉。）",
+      createdAt: now(), updatedAt: now()
+    };
+    const t1 = {
+      id: uid(), projectId: pid, kind:"timeline", title:"事件：第一次失憶",
+      tags:["主線"], status:"Draft",
+      fields:{ date:"第 1 天夜晚", location:"茶館", participants:"主角", event:"主角第一次施展能力，失去童年記憶一段。", consequence:"與某人關係產生裂痕。" },
+      note:"",
+      createdAt: now(), updatedAt: now()
+    };
+    const k1 = {
+      id: uid(), projectId: pid, kind:"task", title:"修稿：第 1 章節奏",
+      tags:["修稿"], status:"Todo",
+      fields:{ priority:"P2", due:"", linked:"doc:" },
+      note:"檢查：開場鉤子、衝突出現時機、情緒落點。",
+      createdAt: now(), updatedAt: now()
+    };
+    await put("entities", c1);
+    await put("entities", w1);
+    await put("entities", t1);
+    await put("entities", k1);
+  }
+
+  async function loadAll(){
+    state.projects = (await getAll("projects")).sort(sortByUpdatedDesc);
+    if (!state.projects.length){
+      await seedSample();
+      state.projects = (await getAll("projects")).sort(sortByUpdatedDesc);
+    }
+    const saved = localStorage.getItem(LS_CUR);
+    state.projectId = saved && state.projects.some(p=>p.id===saved) ? saved : state.projects[0].id;
+    await loadProjectData();
+    if (!state.selected.id){
+      // pick recent doc or entity
+      const recentDoc = [...state.docs].sort(sortByUpdatedDesc)[0];
+      if (recentDoc) state.selected = { kind:"doc", id: recentDoc.id };
+      else {
+        const recentEnt = [...state.entities].sort(sortByUpdatedDesc)[0];
+        if (recentEnt) state.selected = { kind:"entity", id: recentEnt.id };
+      }
+    }
+    renderAll();
+    runSearchDebounced();
+  }
+
+  async function loadProjectData(){
+    const pid = state.projectId;
+    state.docs = (await getAll("docs")).filter(d => d.projectId === pid);
+    state.entities = (await getAll("entities")).filter(e => e.projectId === pid);
+
+    // if selected item not exist, clear
+    if (state.selected.kind === "doc" && state.selected.id && !state.docs.some(d=>d.id===state.selected.id)) state.selected = {kind:null, id:null};
+    if (state.selected.kind === "entity" && state.selected.id && !state.entities.some(e=>e.id===state.selected.id)) state.selected = {kind:null, id:null};
+  }
+
+  function setTabs(){
+    [...$("tabs").querySelectorAll(".tab")].forEach(t => t.classList.toggle("active", t.dataset.tab === state.tab));
+  }
+
+  function renderProjectSelect(){
+    const sel = $("projectSelect");
+    sel.innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || "(未命名)")}</option>`).join("");
+    sel.value = state.projectId;
+  }
+
+  function badgeHTML(label, cls=""){
+    return `<span class="badge ${cls}">${escapeHtml(label)}</span>`;
+  }
+
+  function statusCls(s){
+    return StatusBadgeClass[s] || "";
+  }
+
+  function docCardHTML(d){
+    const tags = (d.tags||[]).slice(0,5).map(t => `<span class="tag">#${escapeHtml(t)}</span>`).join("");
+    const excerpt = (d.content || "").trim().slice(0,120);
+    const wc = wordCount(d.content||"");
+    const scls = statusCls(d.status);
+    return `
+      <div class="item" data-kind="doc" data-id="${escapeHtml(d.id)}" style="cursor:pointer">
+        <div class="top">
+          <h4>${escapeHtml(d.title || "(未命名)")}</h4>
+          <span class="badge ${scls}">${escapeHtml(d.status || "Draft")}</span>
+        </div>
+        <div class="meta">
+          ${badgeHTML(DocTypeLabel[d.type] || d.type)}
+          ${badgeHTML(`${wc} 字`, "mono")}
+          ${tags}
+        </div>
+        <div class="muted" style="margin-top:8px">${escapeHtml(excerpt)}${excerpt.length>=120 ? "…" : ""}</div>
+      </div>
+    `;
+  }
+
+  function entityCardHTML(e){
+    const tags = (e.tags||[]).slice(0,5).map(t => `<span class="tag">#${escapeHtml(t)}</span>`).join("");
+    const excerpt = (e.note || "").trim().slice(0,120);
+    const scls = statusCls(e.status);
+    return `
+      <div class="item" data-kind="entity" data-id="${escapeHtml(e.id)}" style="cursor:pointer">
+        <div class="top">
+          <h4>${escapeHtml(e.title || "(未命名)")}</h4>
+          <span class="badge ${scls}">${escapeHtml(e.status || "Draft")}</span>
+        </div>
+        <div class="meta">
+          ${badgeHTML(EntityKindLabel[e.kind] || e.kind)}
+          ${tags}
+        </div>
+        <div class="muted" style="margin-top:8px">${escapeHtml(excerpt)}${excerpt.length>=120 ? "…" : ""}</div>
+      </div>
+    `;
+  }
+
+  function renderOutlineTree(){
+    const chapters = state.docs.filter(d => d.type === "chapter").sort(sortByPosThenTime);
+    const scenes = state.docs.filter(d => d.type === "scene").sort(sortByPosThenTime);
+
+    const container = $("outlineList");
+    if (!chapters.length){
+      container.innerHTML = `<div class="empty">還沒有章節。你可以先按「＋章節」。</div>`;
+      return;
+    }
+
+    container.innerHTML = chapters.map(ch => {
+      const kids = scenes.filter(sc => sc.parentId === ch.id).sort(sortByPosThenTime);
+      const wc = wordCount(ch.content||"") + kids.reduce((s,sc)=>s+wordCount(sc.content||""),0);
+      return `
+        <div class="item">
+          <div class="outlineNode">
+            <div class="left">
+              <span class="badge">章</span>
+              <span class="title" data-kind="doc" data-id="${escapeHtml(ch.id)}" style="cursor:pointer">${escapeHtml(ch.title || "(未命名章節)")}</span>
+            </div>
+            <div class="row" style="gap:6px">
+              <span class="badge mono">${wc} 字</span>
+              <button class="btn iconbtn btn-ghost" data-act="openDoc" data-id="${escapeHtml(ch.id)}">開</button>
+              <button class="btn iconbtn btn-ghost" data-act="addScene" data-id="${escapeHtml(ch.id)}">＋場</button>
+            </div>
+          </div>
+          ${kids.length ? `<div style="height:8px"></div>` : ""}
+          ${kids.map(sc => `
+            <div class="item" style="margin-top:8px; padding:9px; background: rgba(11,15,20,.26)">
+              <div class="outlineNode">
+                <div class="left" style="min-width:0">
+                  <span class="badge">場</span>
+                  <span class="title" data-kind="doc" data-id="${escapeHtml(sc.id)}" style="cursor:pointer">${escapeHtml(sc.title || "(未命名場景)")}</span>
+                </div>
+                <div class="row" style="gap:6px">
+                  <span class="badge mono">${wordCount(sc.content||"")} 字</span>
+                  <button class="btn iconbtn btn-ghost" data-act="openDoc" data-id="${escapeHtml(sc.id)}">開</button>
+                </div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderLeftPane(){
+    const p = currentProject();
+    const wc = state.docs.filter(d => ["scene","chapter"].includes(d.type)).reduce((s,d)=>s+wordCount(d.content||""),0);
+    const chapters = state.docs.filter(d => d.type==="chapter").length;
+    const scenes = state.docs.filter(d => d.type==="scene").length;
+    const left = $("leftPane");
+
+    if (state.tab === "manuscript"){
+      left.innerHTML = projectBannerHTML() + `
+        <div class="muted">小說：<b>${escapeHtml(p?.name||"—")}</b></div>
+        <div class="mini-kpi">
+          <div class="mini"><b>${chapters}</b><span>章節</span></div>
+          <div class="mini"><b>${scenes}</b><span>場景</span></div>
+          <div class="mini"><b>${wc}</b><span>粗估字數</span></div>
+        </div>
+        <div style="height:10px"></div>
+        <div class="split">
+          <button class="btn-primary" id="btnAddChapter">＋章節</button>
+          <button class="btn" id="btnAddScene">＋場景</button>
+        </div>
+        <div style="height:10px"></div>
+        <div class="muted">章節（樹狀）</div>
+        <div class="list" id="outlineList"></div>
+      `;
+      renderOutlineTree();
+      return;
+    }
+
+    if (state.tab === "outline"){
+      left.innerHTML = projectBannerHTML() + `
+        <div class="muted">大綱卡：段落、伏筆、反轉、章節摘要。</div>
+        <div style="height:10px"></div>
+        <button class="btn-primary" id="btnAddOutline">＋新增大綱卡</button>
+      `;
+      return;
+    }
+
+    if (state.tab === "research"){
+      left.innerHTML = projectBannerHTML() + `
+        <div class="muted">資料：研究、參考、剪貼簿。</div>
+        <div style="height:10px"></div>
+        <button class="btn-primary" id="btnAddResearch">＋新增資料筆記</button>
+      `;
+      return;
+    }
+
+    if (state.tab === "characters"){
+      left.innerHTML = projectBannerHTML() + `
+        <div class="muted">角色：動機、弧線、外觀、關係網。</div>
+        <div style="height:10px"></div>
+        <button class="btn-primary" id="btnAddCharacter">＋新增角色</button>
+        <div style="height:10px"></div>
+        <div class="hint">建議：每個角色至少填「目標 / 恐懼 / 秘密」，故事會自己長出骨架。</div>
+      `;
+      return;
+    }
+
+    if (state.tab === "world"){
+      left.innerHTML = projectBannerHTML() + `
+        <div class="muted">世界觀：規則/禁忌/成本、勢力、地點、名詞。</div>
+        <div style="height:10px"></div>
+        <button class="btn-primary" id="btnAddWorld">＋新增世界觀條目</button>
+        <div style="height:10px"></div>
+        <div class="hint">規則最好寫「代價」，讀者最愛看到主角付出代價。</div>
+      `;
+      return;
+    }
+
+    if (state.tab === "timeline"){
+      left.innerHTML = projectBannerHTML() + `
+        <div class="muted">時間線：事件、時間、地點、參與者、後果。</div>
+        <div style="height:10px"></div>
+        <button class="btn-primary" id="btnAddEvent">＋新增事件</button>
+        <div style="height:10px"></div>
+        <div class="hint">你不寫時間線，就會在第 20 章把第 2 章的人復活，還沒發現。</div>
+      `;
+      return;
+    }
+
+    if (state.tab === "tasks"){
+      left.innerHTML = projectBannerHTML() + `
+        <div class="muted">任務：把修稿拆成可執行步驟。</div>
+        <div style="height:10px"></div>
+        <button class="btn-primary" id="btnAddTask">＋新增任務</button>
+        <div style="height:10px"></div>
+        <div class="hint">專業不是天賦，是把「想到」變成「做完」。</div>
+      `;
+      return;
+    }
+
+    if (state.tab === "settings"){
+      left.innerHTML = projectBannerHTML() + `
+        <div class="muted">設定與資料安全</div>
+        <div style="height:10px"></div>
+        <div class="hint"><b>記得備份</b>：按「匯出 JSON」存一份。這是唯一真正可靠的後悔藥。</div>
+        <div class="dangerZone">
+          <div><b style="color:rgba(255,123,138,.95)">危險區</b></div>
+          <div class="muted">會讓你後悔，但人類很愛按。</div>
+          <div style="height:10px"></div>
+          <button class="btn-bad" id="btnDeleteProject">刪除此小說（不可復原）</button>
+          <button class="btn-bad" id="btnWipeAll">清空全部資料（不可復原）</button>
+        </div>
+      `;
+      return;
+    }
+  }
+
+  function renderMidPane(){
+    const midTitle = $("midTitle");
+    const pane = $("midPane");
+
+    const makeList = (arr, renderer) => `<div class="list">${arr.length ? arr.map(renderer).join("") : `<div class="empty">（無）</div>`}</div>`;
+
+    if (state.tab === "manuscript"){
+      midTitle.textContent = "最近更新（稿件）";
+      const recent = [...state.docs].filter(d => ["chapter","scene"].includes(d.type)).sort(sortByUpdatedDesc).slice(0, 24);
+      pane.innerHTML = makeList(recent, docCardHTML);
+      return;
+    }
+
+    if (state.tab === "outline"){
+      midTitle.textContent = "大綱卡";
+      const cards = state.docs.filter(d => d.type==="outline").sort(sortByUpdatedDesc);
+      pane.innerHTML = makeList(cards, docCardHTML);
+      return;
+    }
+
+    if (state.tab === "research"){
+      midTitle.textContent = "資料筆記";
+      const rs = state.docs.filter(d=>d.type==="research").sort(sortByUpdatedDesc);
+      pane.innerHTML = makeList(rs, docCardHTML);
+      return;
+    }
+
+    if (state.tab === "characters"){
+      midTitle.textContent = "角色";
+      const cs = state.entities.filter(e=>e.kind==="character").sort(sortByUpdatedDesc);
+      pane.innerHTML = makeList(cs, entityCardHTML);
+      return;
+    }
+
+    if (state.tab === "world"){
+      midTitle.textContent = "世界觀";
+      const ws = state.entities.filter(e=>e.kind==="world").sort(sortByUpdatedDesc);
+      pane.innerHTML = makeList(ws, entityCardHTML);
+      return;
+    }
+
+    if (state.tab === "timeline"){
+      midTitle.textContent = "時間線";
+      const ts = state.entities.filter(e=>e.kind==="timeline").sort(sortByUpdatedDesc);
+      pane.innerHTML = makeList(ts, entityCardHTML);
+      return;
+    }
+
+    if (state.tab === "tasks"){
+      midTitle.textContent = "任務";
+      const ks = state.entities.filter(e=>e.kind==="task").sort(sortByUpdatedDesc);
+      pane.innerHTML = makeList(ks, entityCardHTML);
+      return;
+    }
+
+    if (state.tab === "settings"){
+      midTitle.textContent = "快速操作";
+      pane.innerHTML = `
+        <div class="item">
+          <div class="top"><h4>備份</h4><span class="badge">資料安全</span></div>
+          <div style="height:10px"></div>
+          <div class="split">
+            <button class="btn" id="btnExport2">匯出 JSON</button>
+            <button class="btn" id="btnExportNoImg2">匯出 JSON（不含圖片）</button>
+            <button class="btn-good" id="btnExportMD2">匯出稿件 MD</button>
+          </div>
+          <div style="height:10px"></div>
+          <div class="split">
+            <button class="btn-good" id="btnExportStoryboard2">匯出分鏡 MD</button>
+            <button class="btn-good" id="btnExportShotCSV2">匯出鏡頭表 CSV</button>
+            <button class="btn" id="btnExportPromptPack2">匯出 Prompt Pack</button>
+            <button class="btn-warn" id="btnConsistency2">一致性檢查</button>
+          </div>
+        </div>
+      `;
+      $("btnExport2").addEventListener("click", ()=> exportJSON(true));
+      $("btnExportNoImg2").addEventListener("click", ()=> exportJSON(false));
+      $("btnExportMD2").addEventListener("click", exportManuscriptMarkdown);
+      $("btnExportStoryboard2").addEventListener("click", exportStoryboardMarkdown);
+      $("btnExportPromptPack2").addEventListener("click", exportPromptPack);
+      $("btnExportShotCSV2").addEventListener("click", exportShotlistCSV);
+      $("btnConsistency2").addEventListener("click", runConsistencyCheck);
+      return;
+    }
+  }
+
+  function renderDocEditor(doc){
+    const wc = wordCount(doc?.content||"");
+    const goal = Number(doc?.goal || 0);
+    const pct = goal > 0 ? Math.min(100, Math.round((wc/goal)*100)) : 0;
+
+    $("editorPane").innerHTML = `
+      <div class="grid2">
+        <div>
+          <label>標題</label>
+          <input id="f_title" value="${escapeHtml(doc?.title||"")}" placeholder="例如：第 1 章 / 場景：雨夜的茶館 / 大綱卡：反轉" />
+        </div>
+        <div>
+          <label>標籤（逗號分隔）</label>
+          <input id="f_tags" value="${escapeHtml(fromTags(doc?.tags||[]))}" placeholder="例如：伏筆, 情緒, 打戲, 茶館, 反轉" />
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>狀態</label>
+          <select id="f_status">
+            <option value="Draft">Draft（草稿）</option>
+            <option value="Revise">Revise（修稿）</option>
+            <option value="Final">Final（定稿）</option>
+            <option value="Drop">Drop（砍掉）</option>
+          </select>
+        </div>
+        <div>
+          <label>目標字數（本文件）</label>
+          <input id="f_goal" type="number" min="0" value="${escapeHtml(String(doc?.goal||""))}" placeholder="例如：1200" />
+        </div>
+      </div>
+
+      <div>
+        <div class="split" style="justify-content:space-between">
+          <label style="margin:0">內容（純文字，可用 Markdown）</label>
+          <span class="small" id="wc">${wc} 字</span>
+        </div>
+        <div class="progress"><div class="bar" id="goalBar" style="width:${pct}%"></div></div>
+        <div contenteditable="true" class="editor" id="f_content" spellcheck="false">${escapeHtml(doc?.content||"")}</div>
+      </div>
+
+      <div class="divider"></div>
+      <div class="muted">生成用 Prompt（漫畫 / 動畫 / 分鏡）</div>
+      <div style="height:8px"></div>
+
+      <div class="grid2">
+        <div>
+          <label>漫畫/插畫 Prompt（正向）</label>
+          <textarea id="p_comic" class="noteBox" placeholder="例：1girl, same character as『兔兔』, cute japanese anime, clean lineart, ...">${escapeHtml(doc?.prompts?.comic||"")}</textarea>
+        </div>
+        <div>
+          <label>動畫/影片 Prompt（正向）</label>
+          <textarea id="p_anim" class="noteBox" placeholder="例：cinematic animation, 24fps, camera move, ...">${escapeHtml(doc?.prompts?.animation||"")}</textarea>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>風格 Prompt（共用）</label>
+          <textarea id="p_style" class="noteBox" placeholder="例：日系精緻動畫風 / 仙風冷調電影光 / ...">${escapeHtml(doc?.prompts?.style||"")}</textarea>
+        </div>
+        <div>
+          <label>負向 Prompt（避免）</label>
+          <textarea id="p_neg" class="noteBox" placeholder="例：lowres, bad hands, extra fingers, blurry, watermark, ...">${escapeHtml(doc?.prompts?.negative||"")}</textarea>
+        </div>
+      </div>
+
+      <label>分鏡/鏡頭（建議用 Panel 1/2/3... 或 Shot A/B/C...）</label>
+      <textarea id="p_panels" class="noteBox" placeholder="Panel 1: 全景 establishing shot ...&#10;Panel 2: 近景表情 ...">${escapeHtml(doc?.shotlist||"")}</textarea>
+
+      <div class="split">
+        <button class="btn" id="btnOpenInNew">新視窗閱讀</button>
+        <button class="btn-bad" id="btnDelete">刪除</button>
+      </div>
+    `;
+
+    $("f_status").value = doc?.status || "Draft";
+
+    // bindings
+    const saveDeb = debounce(()=> { if (state.isComposing) return; saveSelected(false, false); }, 1200);
+
+    ["f_title","f_tags","f_status","f_goal","p_comic","p_anim","p_style","p_neg","p_panels"].forEach(id=>{
+      $(id).addEventListener("input", ()=> { markDirty(); updateTopBadges(); saveDeb(); });
+
+    // IME composition guard (中文輸入法/語音輸入時避免被打斷)
+    const compIds = ["f_title","f_tags","f_status","f_goal","p_comic","p_anim","p_style","p_neg","p_panels","f_content"];
+    compIds.forEach(id=>{
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("compositionstart", ()=> { state.isComposing = true; });
+      el.addEventListener("compositionend", ()=> { state.isComposing = false; markDirty(); saveDeb(); });
+    });
+      $(id).addEventListener("change", ()=> { markDirty(); updateTopBadges(); saveDeb(); });
+    });
+
+    $("f_content").addEventListener("input", ()=> {
+      const txt = $("f_content").textContent || "";
+      const wc2 = wordCount(txt);
+      $("wc").textContent = `${wc2} 字`;
+      const g = Number($("f_goal").value || doc.goal || 0);
+      const pct2 = g > 0 ? Math.min(100, Math.round((wc2/g)*100)) : 0;
+      $("goalBar").style.width = `${pct2}%`;
+      markDirty();
+      saveDeb();
+    });
+
+    $("btnOpenInNew").addEventListener("click", openReadingWindow);
+    $("btnDelete").addEventListener("click", async ()=>{
+      if (!confirm("確定刪除？不可復原。")) return;
+      await deleteSelected();
+    });
+  }
+
+  function renderEntityEditor(ent){
+    const kind = ent?.kind;
+    const kindLabel = EntityKindLabel[kind] || kind;
+    const f = ent?.fields || {};
+
+    const common = `
+      <div class="grid2">
+        <div>
+          <label>標題 / 名稱</label>
+          <input id="e_title" value="${escapeHtml(ent?.title||"")}" placeholder="例如：兔兔 / 天機局 / 茶館 / 事件：某日" />
+        </div>
+        <div>
+          <label>標籤（逗號分隔）</label>
+          <input id="e_tags" value="${escapeHtml(fromTags(ent?.tags||[]))}" placeholder="例如：主角, 反派, 地點, 規則, 伏筆" />
+        </div>
+      </div>
+    `;
+
+    let statusSelect = "";
+    if (kind === "task"){
+      statusSelect = `
+        <label>狀態</label>
+        <select id="e_status">
+          <option value="Todo">Todo</option>
+          <option value="Doing">Doing</option>
+          <option value="Done">Done</option>
+          <option value="Drop">Drop</option>
+        </select>
+      `;
+    } else {
+      statusSelect = `
+        <label>狀態</label>
+        <select id="e_status">
+          <option value="Draft">Draft（草稿）</option>
+          <option value="Revise">Revise（修稿）</option>
+          <option value="Final">Final（定稿）</option>
+          <option value="Drop">Drop（砍掉）</option>
+        </select>
+      `;
+    }
+
+    let specific = "";
+    if (kind === "character"){
+      specific = `
+        <div class="grid2">
+          <div><label>年齡</label><input id="c_age" value="${escapeHtml(f.age||"")}" placeholder="例如：18 / 29 / 不明" /></div>
+          <div><label>性別 / 代稱</label><input id="c_gender" value="${escapeHtml(f.gender||"")}" placeholder="例如：女 / 男 / 非二元 / 代稱" /></div>
+        </div>
+        <label>外觀（可寫很細）</label>
+        <textarea id="c_appearance" class="noteBox" placeholder="髮型、眼神、身形、穿搭、標誌物…">${escapeHtml(f.appearance||"")}</textarea>
+
+        <label>性格 / 習慣 / 語氣</label>
+        <textarea id="c_personality" class="noteBox" placeholder="優缺點、口頭禪、價值觀…">${escapeHtml(f.personality||"")}</textarea>
+
+        <div class="grid2">
+          <div><label>目標（想要）</label><textarea id="c_goal" class="noteBox" placeholder="角色當下最想要什麼">${escapeHtml(f.goal||"")}</textarea></div>
+          <div><label>恐懼（害怕）</label><textarea id="c_fear" class="noteBox" placeholder="他最怕失去什麼">${escapeHtml(f.fear||"")}</textarea></div>
+        </div>
+
+        <label>秘密（隱藏）</label>
+        <textarea id="c_secret" class="noteBox" placeholder="不想被發現、但會被揭露的東西">${escapeHtml(f.secret||"")}</textarea>
+
+        <label>角色弧線（起點→轉折→終點）</label>
+        <textarea id="c_arc" class="noteBox" placeholder="例如：逃避→被迫承擔→主動付出代價">${escapeHtml(f.arc||"")}</textarea>
+
+        <label>關係網（文字或簡易格式）</label>
+        <textarea id="c_rel" class="noteBox" placeholder="例如：A→B（恨）、B→C（愛）、C→A（利用）">${escapeHtml(f.relationships||"")}</textarea>
+      
+        <div class="divider"></div>
+        <div class="muted">人物一致性（給漫畫/動畫模型用）</div>
+        <div style="height:8px"></div>
+
+        <label>人物辨識 Prompt（核心身份，建議固定不亂改）</label>
+        <textarea id="c_identPrompt" class="noteBox" placeholder="例：『兔兔』, young woman, warm fair skin, round egg face, big round eyes with strong catchlight, straight long hair with eyebrow bangs, ...（越穩定越好）">${escapeHtml(f.identityPrompt||"")}</textarea>
+
+        <div class="grid2">
+          <div>
+            <label>風格 Prompt（角色專屬，可覆蓋全局風格）</label>
+            <textarea id="c_stylePrompt" class="noteBox" placeholder="例：日系精緻動畫風、柔和暖色、細緻描繪...">${escapeHtml(f.stylePrompt||"")}</textarea>
+          </div>
+          <div>
+            <label>負向 Prompt（避免跑掉）</label>
+            <textarea id="c_negPrompt" class="noteBox" placeholder="例：different hairstyle, different face, old, male, lowres, watermark, ...">${escapeHtml(f.negativePrompt||"")}</textarea>
+          </div>
+        </div>
+
+        <label>模型提示/備註（可填 LoRA/Embedding/Seed 規則或參考指令）</label>
+        <textarea id="c_modelHint" class="noteBox" placeholder="例：Use character_lora:0.8, seed固定, keep same outfit set A/B...">${escapeHtml(f.modelHint||"")}</textarea>
+
+        <div class="divider"></div>
+        <div class="muted">圖片參考（上傳後會存本機，匯出 JSON 也會帶走，檔案會變大）</div>
+        <div style="height:8px"></div>
+        <input id="c_imgInput" type="file" accept="image/*" multiple />
+        <div style="height:10px"></div>
+        <div id="c_imgList"></div>
+`;
+    }
+
+    if (kind === "world"){
+      specific = `
+        <div class="grid2">
+          <div>
+            <label>分類</label>
+            <select id="w_cat">
+              <option value="rule">規則</option>
+              <option value="faction">勢力</option>
+              <option value="location">地點</option>
+              <option value="item">物件</option>
+              <option value="term">名詞</option>
+              <option value="system">系統</option>
+            </select>
+          </div>
+          <div>
+            <label>適用章節/範圍（可選）</label>
+            <input id="w_scope" value="${escapeHtml(f.scope||"")}" placeholder="例如：第 1-5 章 / 全篇" />
+          </div>
+        </div>
+
+        <label>規則 / 設定（本體）</label>
+        <textarea id="w_rule" class="noteBox" placeholder="世界觀核心內容（規則、制度、勢力描述、地點特徵…）">${escapeHtml(f.rule||"")}</textarea>
+
+        <div class="grid2">
+          <div>
+            <label>禁忌 / 限制</label>
+            <textarea id="w_taboo" class="noteBox" placeholder="不能做什麼？會怎樣？">${escapeHtml(f.taboo||"")}</textarea>
+          </div>
+          <div>
+            <label>成本 / 代價</label>
+            <textarea id="w_cost" class="noteBox" placeholder="做得到，但要付出什麼？">${escapeHtml(f.cost||"")}</textarea>
+          </div>
+        </div>
+
+        <label>名詞 / 詞庫（同義字、簡釋）</label>
+        <textarea id="w_glossary" class="noteBox" placeholder="例如：整理＝... / 太易六甲衍訣＝...">${escapeHtml(f.glossary||"")}</textarea>
+      `;
+    }
+
+    if (kind === "timeline"){
+      specific = `
+        <div class="grid2">
+          <div><label>時間</label><input id="t_date" value="${escapeHtml(f.date||"")}" placeholder="例如：第 3 天 / 乙巳年冬 / 章 12 末" /></div>
+          <div><label>地點</label><input id="t_loc" value="${escapeHtml(f.location||"")}" placeholder="例如：茶館 / 天機局 / 台北" /></div>
+        </div>
+
+        <label>參與者（逗號分隔）</label>
+        <input id="t_part" value="${escapeHtml(f.participants||"")}" placeholder="例如：兔兔, 冷玥, 反派A" />
+
+        <label>事件（發生了什麼）</label>
+        <textarea id="t_event" class="noteBox" placeholder="具體事件描述">${escapeHtml(f.event||"")}</textarea>
+
+        <label>後果（改變了什麼）</label>
+        <textarea id="t_con" class="noteBox" placeholder="人物關係、局勢、伏筆…">${escapeHtml(f.consequence||"")}</textarea>
+      `;
+    }
+
+    if (kind === "task"){
+      specific = `
+        <div class="grid2">
+          <div>
+            <label>優先級</label>
+            <select id="k_pri">
+              <option value="P0">P0（現在就做）</option>
+              <option value="P1">P1（今天做）</option>
+              <option value="P2">P2（這週做）</option>
+              <option value="P3">P3（有空做）</option>
+            </select>
+          </div>
+          <div>
+            <label>截止日（可空）</label>
+            <input id="k_due" type="date" value="${escapeHtml(f.due||"")}" />
+          </div>
+        </div>
+        <label>關聯（可選：doc:XXXX / entity:XXXX）</label>
+        <input id="k_link" value="${escapeHtml(f.linked||"")}" placeholder="例如：doc:abc123 或 entity:def456" />
+      `;
+    }
+
+    $("editorPane").innerHTML = `
+      ${common}
+      <div class="grid2">
+        <div>${statusSelect}</div>
+        <div>
+          <label>快速操作</label>
+          <div class="split">
+            <button class="btn" id="btnSearchThisName">用名稱搜尋出場</button>
+            <button class="btn" id="btnLinkToSelectedDoc">把目前選取文件 ID 加到關聯</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="muted">欄位：<b>${escapeHtml(kindLabel)}</b></div>
+      <div style="height:8px"></div>
+      ${specific}
+
+      <label>備註 / 補充</label>
+      <textarea id="e_note" class="noteBox" placeholder="自由記錄（可貼對白、靈感、注意事項）">${escapeHtml(ent?.note||"")}</textarea>
+
+      <div class="split">
+        <button class="btn-bad" id="btnDelete">刪除</button>
+      </div>
+    `;
+
+    $("e_status").value = ent?.status || (kind==="task" ? "Todo" : "Draft");
+    if (kind==="world") $("w_cat").value = f.category || "rule";
+    if (kind==="task") $("k_pri").value = f.priority || "P2";
+
+    if (kind==="character"){
+      ent.images = ent.images || [];
+      renderCharImgList(ent);
+
+      const input = $("c_imgInput");
+      if (input){
+        input.onchange = async (ev)=>{
+          const files = [...(ev.target.files||[])];
+          if (!files.length) return;
+
+          for (const file of files){
+            if ((file.size||0) > 6 * 1024 * 1024){
+              toast("提醒：單張圖片建議 < 6MB（你可以硬上，但會變大/變慢）");
+            }
+            const cfg = loadImgCfg();
+            const dataUrl = await compressImageToDataURL(file, cfg);
+            ent.images.push({ id: uid(), name: file.name, dataUrl, createdAt: now() });
+          }
+
+          await put("entities", ent);
+          await touchProject();
+          await loadProjectData();
+          renderAll();
+          toast("已加入圖片參考");
+          ev.target.value = "";
+        };
+      }
+
+      const list = $("c_imgList");
+      if (list){
+        list.onclick = async (e)=>{
+          const b = e.target.closest("button[data-act='rmCharImg']");
+          if (!b) return;
+          const id = b.dataset.id;
+          if (!id) return;
+          if (!confirm("移除此圖片參考？")) return;
+          ent.images = (ent.images||[]).filter(x => x.id !== id);
+          await put("entities", ent);
+          await touchProject();
+          await loadProjectData();
+          renderAll();
+          toast("已移除圖片");
+        };
+      }
+    }
+
+    const saveDeb = debounce(()=> { if (state.isComposing) return; saveSelected(false, false); }, 1200);
+    ["e_title","e_tags","e_status","e_note"].forEach(id=>{
+      $(id).addEventListener("input", ()=> { markDirty(); updateTopBadges(); saveDeb(); });
+      $(id).addEventListener("change", ()=> { markDirty(); updateTopBadges(); saveDeb(); });
+    });
+
+    const bindOpt = (id) => { const el = $(id); if (!el) return; el.addEventListener("input", saveDeb); el.addEventListener("change", saveDeb); };
+    ["c_age","c_gender","c_appearance","c_personality","c_goal","c_fear","c_secret","c_arc","c_rel",
+     "w_cat","w_scope","w_rule","w_taboo","w_cost","w_glossary",
+     "t_date","t_loc","t_part","t_event","t_con",
+     "k_pri","k_due","k_link",
+     "c_identPrompt","c_stylePrompt","c_negPrompt","c_modelHint"
+    ].forEach(bindOpt);
+
+    $("btnDelete").addEventListener("click", async ()=>{
+      if (!confirm("確定刪除？不可復原。")) return;
+      await deleteSelected();
+    });
+
+    $("btnSearchThisName").addEventListener("click", ()=>{
+      const name = ($("e_title").value || "").trim();
+      if (!name){ toast("先填名稱。"); return; }
+      $("globalSearch").value = name;
+      state.globalSearchQuery = name;
+      runSearchDebounced(true);
+      toast("已用名稱搜尋（看中欄結果）");
+    });
+
+    $("btnLinkToSelectedDoc").addEventListener("click", ()=>{
+      if (state.selected.kind !== "entity"){ return; }
+      const curSel = state.selected;
+      const maybeDoc = lastSelectedDocId();
+      if (!maybeDoc){ toast("目前沒有可用的文件選取。"); return; }
+      if (kind !== "task"){
+        // Use note append
+        const n = $("e_note").value || "";
+        const line = `\n[關聯] doc:${maybeDoc}`;
+        if (!n.includes(`doc:${maybeDoc}`)) $("e_note").value = (n + line).trim() + "\n";
+        markDirty();
+      saveDeb();
+        toast("已加到備註（關聯）");
+      } else {
+        const link = $("k_link");
+        if (!link.value.includes("doc:")) link.value = `doc:${maybeDoc}`;
+        markDirty();
+      saveDeb();
+        toast("已加到任務關聯");
+      }
+    });
+  }
+
+  function lastSelectedDocId(){
+    // best effort: if currently selected is doc, use it; else find most recently updated doc
+    if (state.selected.kind === "doc") return state.selected.id;
+    const recent = [...state.docs].sort(sortByUpdatedDesc)[0];
+    return recent?.id || null;
+  }
+
+  function renderEditor(){
+    const sel = state.selected;
+    const p = currentProject();
+    const doc = sel.kind === "doc" ? docById(sel.id) : null;
+    const ent = sel.kind === "entity" ? entityById(sel.id) : null;
+
+    $("btnSnapshot").disabled = !sel.kind || !sel.id;
+    $("btnHistory").disabled = !sel.kind || !sel.id;
+    $("btnQuickSave").disabled = !sel.kind || !sel.id;
+
+    if (!sel.kind || !sel.id || (!doc && !ent)){
+      $("editorTitle").textContent = "編輯器";
+      $("docTypeBadge").textContent = "—";
+      $("statusBadge").textContent = "—";
+      $("statusBadge").className = "badge";
+      $("idBadge").textContent = "ID:—";
+      $("saveState").textContent = "未選擇任何內容";
+      $("editorPane").innerHTML = `<div class="empty">先從中欄選一個項目（或按「＋新增」）。</div>`;
+      return;
+    }
+
+    if (doc){
+      $("editorTitle").textContent = `編輯：${DocTypeLabel[doc.type] || doc.type}`;
+      renderDocEditor(doc);
+    } else {
+      $("editorTitle").textContent = `編輯：${EntityKindLabel[ent.kind] || ent.kind}`;
+      renderEntityEditor(ent);
+    }
+
+    updateTopBadges();
+
+    const updatedAt = (doc?.updatedAt || ent?.updatedAt);
+    $("saveState").textContent = updatedAt ? `上次儲存：${new Date(updatedAt).toLocaleString("zh-Hant-TW",{hour12:false})}` : "尚未儲存";
+
+    // project label is in left; keeping
+  }
+
+  function updateTopBadges(){
+    const sel = state.selected;
+    const doc = sel.kind === "doc" ? docById(sel.id) : null;
+    const ent = sel.kind === "entity" ? entityById(sel.id) : null;
+
+    if (doc){
+      $("docTypeBadge").textContent = DocTypeLabel[doc.type] || doc.type;
+      const st = $("f_status") ? $("f_status").value : (doc.status || "Draft");
+      $("statusBadge").textContent = st;
+      $("statusBadge").className = "badge " + (statusCls(st)||"");
+      $("idBadge").textContent = "ID:" + String(doc.id).slice(-6);
+    } else if (ent){
+      $("docTypeBadge").textContent = EntityKindLabel[ent.kind] || ent.kind;
+      const st = $("e_status") ? $("e_status").value : (ent.status || "Draft");
+      $("statusBadge").textContent = st;
+      $("statusBadge").className = "badge " + (statusCls(st)||"");
+      $("idBadge").textContent = "ID:" + String(ent.id).slice(-6);
+    }
+  }
+
+  function updatePrimaryButton(){
+    const btn = $("btnAddPrimary");
+    const map = {
+      manuscript: "＋新增（章/場景）",
+      outline: "＋新增大綱卡",
+      characters: "＋新增角色",
+      world: "＋新增世界觀",
+      timeline: "＋新增事件",
+      tasks: "＋新增任務",
+      research: "＋新增資料",
+      settings: "（無）"
+    };
+    btn.textContent = map[state.tab] || "＋新增";
+    btn.disabled = state.tab === "settings";
+  }
+
+  function renderAll(){
+    setTabs();
+    renderProjectSelect();
+    renderLeftPane();
+    renderMidPane();
+    updatePrimaryButton();
+    renderEditor();
+
+    // settings UI hydration
+    try{
+      const cfg = loadImgCfg();
+      const maxSideEl = document.getElementById("imgMaxSide");
+      const qEl = document.getElementById("imgQuality");
+      const fEl = document.getElementById("imgFormat");
+      const hintEl = document.getElementById("imgCfgHint");
+      if (maxSideEl && qEl && fEl && hintEl){
+        maxSideEl.value = String(cfg.maxSide);
+        qEl.value = String(cfg.quality);
+        fEl.value = cfg.format;
+        hintEl.textContent = `目前：${cfg.maxSide}px · 品質 ${cfg.quality} · ${cfg.format.includes("webp") ? "WebP" : "JPEG"}`;
+      }
+      const btnSave = document.getElementById("btnSaveImgCfg");
+      const btnReset = document.getElementById("btnResetImgCfg");
+      if (btnSave){
+        btnSave.onclick = ()=>{
+          const nc = {
+            maxSide: Number(document.getElementById("imgMaxSide")?.value || 768),
+            quality: Number(document.getElementById("imgQuality")?.value || 0.82),
+            format: (document.getElementById("imgFormat")?.value === "image/jpeg" ? "image/jpeg" : "image/webp")
+          };
+          saveImgCfg(nc);
+          const h = document.getElementById("imgCfgHint");
+          if (h) h.textContent = `目前：${nc.maxSide}px · 品質 ${nc.quality} · ${nc.format.includes("webp") ? "WebP" : "JPEG"}`;
+          toast("已儲存圖片壓縮設定");
+        };
+      }
+      if (btnReset){
+        btnReset.onclick = ()=>{
+          saveImgCfg({...defaultImgCfg});
+          const cfg2 = loadImgCfg();
+          const maxSideEl2 = document.getElementById("imgMaxSide");
+          const qEl2 = document.getElementById("imgQuality");
+          const fEl2 = document.getElementById("imgFormat");
+          if (maxSideEl2) maxSideEl2.value = String(cfg2.maxSide);
+          if (qEl2) qEl2.value = String(cfg2.quality);
+          if (fEl2) fEl2.value = cfg2.format;
+          const h = document.getElementById("imgCfgHint");
+          if (h) h.textContent = `目前：${cfg2.maxSide}px · 品質 ${cfg2.quality} · ${cfg2.format.includes("webp") ? "WebP" : "JPEG"}`;
+          toast("已重設");
+        };
+      }
+      const btnRefresh = document.getElementById("btnRefreshStorage");
+      if (btnRefresh){ btnRefresh.onclick = ()=> refreshStorageUI(); }
+      refreshStorageUI();
+    }catch{}
+  }
+
+  async function touchProject(){
+    const p = currentProject();
+    if (!p) return;
+    p.updatedAt = now();
+    await put("projects", p);
+    state.projects = state.projects.map(x => x.id===p.id ? p : x).sort(sortByUpdatedDesc);
+  }
+
+  async function saveSelected(showToast=false, rerender=true){
+    const sel = state.selected;
+    if (!sel.kind || !sel.id) return;
+
+    if (sel.kind === "doc"){
+      const doc = docById(sel.id);
+      if (!doc) return;
+      doc.title = ($("f_title")?.value || "").trim();
+      doc.tags = toTags($("f_tags")?.value || "");
+      doc.status = $("f_status")?.value || doc.status || "Draft";
+      doc.goal = Number($("f_goal")?.value || 0);
+      doc.content = $("f_content")?.textContent || "";
+      doc.prompts = doc.prompts || {};
+      doc.prompts.comic = $("p_comic")?.value || doc.prompts.comic || "";
+      doc.prompts.animation = $("p_anim")?.value || doc.prompts.animation || "";
+      doc.prompts.style = $("p_style")?.value || doc.prompts.style || "";
+      doc.prompts.negative = $("p_neg")?.value || doc.prompts.negative || "";
+      doc.shotlist = $("p_panels")?.value || doc.shotlist || "";
+      doc.updatedAt = now();
+      await put("docs", doc);
+    } else {
+      const ent = entityById(sel.id);
+      if (!ent) return;
+      ent.title = ($("e_title")?.value || "").trim();
+      ent.tags = toTags($("e_tags")?.value || "");
+      ent.status = $("e_status")?.value || ent.status || "Draft";
+      ent.note = $("e_note")?.value || "";
+      ent.fields = ent.fields || {};
+
+      if (ent.kind === "character"){
+        ent.fields.age = $("c_age")?.value || "";
+        ent.fields.gender = $("c_gender")?.value || "";
+        ent.fields.appearance = $("c_appearance")?.value || "";
+        ent.fields.personality = $("c_personality")?.value || "";
+        ent.fields.goal = $("c_goal")?.value || "";
+        ent.fields.fear = $("c_fear")?.value || "";
+        ent.fields.secret = $("c_secret")?.value || "";
+        ent.fields.arc = $("c_arc")?.value || "";
+        ent.fields.relationships = $("c_rel")?.value || "";
+        ent.fields.identityPrompt = $("c_identPrompt")?.value || "";
+        ent.fields.stylePrompt = $("c_stylePrompt")?.value || "";
+        ent.fields.negativePrompt = $("c_negPrompt")?.value || "";
+        ent.fields.modelHint = $("c_modelHint")?.value || "";
+        ent.images = ent.images || [];
+      }
+
+      if (ent.kind === "world"){
+        ent.fields.category = $("w_cat")?.value || "rule";
+        ent.fields.scope = $("w_scope")?.value || "";
+        ent.fields.rule = $("w_rule")?.value || "";
+        ent.fields.taboo = $("w_taboo")?.value || "";
+        ent.fields.cost = $("w_cost")?.value || "";
+        ent.fields.glossary = $("w_glossary")?.value || "";
+      }
+
+      if (ent.kind === "timeline"){
+        ent.fields.date = $("t_date")?.value || "";
+        ent.fields.location = $("t_loc")?.value || "";
+        ent.fields.participants = $("t_part")?.value || "";
+        ent.fields.event = $("t_event")?.value || "";
+        ent.fields.consequence = $("t_con")?.value || "";
+      }
+
+      if (ent.kind === "task"){
+        ent.fields.priority = $("k_pri")?.value || "P2";
+        ent.fields.due = $("k_due")?.value || "";
+        ent.fields.linked = $("k_link")?.value || "";
+      }
+
+      ent.updatedAt = now();
+      await put("entities", ent);
+    }
+
+    await touchProject();
+    if (rerender){
+      await loadProjectData(); // refresh lists
+    }
+    markSaved();
+    if (showToast) toast("已儲存");
+    if (rerender) renderAll();
+    else updateTopBadges();
+  }
+
+  async function deleteSelected(){
+    const sel = state.selected;
+    if (!sel.kind || !sel.id) return;
+
+    if (sel.kind === "doc"){
+      const d = docById(sel.id);
+      if (!d) return;
+      // If delete chapter, also delete child scenes
+      if (d.type === "chapter"){
+        const kids = state.docs.filter(x => x.type==="scene" && x.parentId===d.id);
+        for (const k of kids) await del("docs", k.id);
+      }
+      await del("docs", d.id);
+    } else {
+      await del("entities", sel.id);
+    }
+
+    // delete snapshots for this item (best effort)
+    const key = itemKey(sel);
+    if (key){
+      const snaps = (await getAll("snapshots")).filter(s => s.itemKey === key);
+      for (const s of snaps) await del("snapshots", s.id);
+    }
+
+    state.selected = {kind:null, id:null};
+    await touchProject();
+    await loadProjectData();
+    toast("已刪除");
+    renderAll();
+  }
+
+  async function createDoc(type, parentId=null, title="", content="", tags=[]){
+    const d = {
+      id: uid(),
+      projectId: state.projectId,
+      type,
+      parentId,
+      title: title || (type==="chapter" ? "新章節" : type==="scene" ? "新場景" : "新筆記"),
+      content: content || "",
+      tags,
+      status: "Draft",
+      goal: 0,
+      prompts: { comic:"", animation:"", style:"", negative:"" },
+      shotlist: "",
+      pos: now(),
+      createdAt: now(),
+      updatedAt: now()
+    };
+    await put("docs", d);
+    await touchProject();
+    await loadProjectData();
+    state.selected = { kind:"doc", id:d.id };
+    toast("已新增");
+    renderAll();
+  }
+
+  async function createEntity(kind, title=""){
+    const e = {
+      id: uid(),
+      projectId: state.projectId,
+      kind,
+      title: title || (kind==="character" ? "新角色" : kind==="world" ? "新世界觀條目" : kind==="timeline" ? "新事件" : "新任務"),
+      tags: [],
+      status: kind==="task" ? "Todo" : "Draft",
+      fields: {},
+      note: "",
+      createdAt: now(),
+      updatedAt: now()
+    };
+
+    if (kind==="character"){
+      e.fields = { age:"", gender:"", appearance:"", personality:"", goal:"", fear:"", secret:"", arc:"", relationships:"", identityPrompt:"", stylePrompt:"", negativePrompt:"", modelHint:"" };
+      e.note = "（角色備忘：需求、缺陷、秘密、弧線。）";
+      e.images = [];
+    }
+    if (kind==="world"){
+      e.fields = { category:"rule", scope:"", rule:"", taboo:"", cost:"", glossary:"" };
+      e.note = "";
+    }
+    if (kind==="timeline"){
+      e.fields = { date:"", location:"", participants:"", event:"", consequence:"" };
+      e.note = "";
+    }
+    if (kind==="task"){
+      e.fields = { priority:"P2", due:"", linked:"" };
+      e.note = "";
+    }
+
+    await put("entities", e);
+    await touchProject();
+    await loadProjectData();
+    state.selected = { kind:"entity", id:e.id };
+    toast("已新增");
+    renderAll();
+  }
+
+  function downloadBlob(name, blob){
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  }
+
+  async function exportJSON(includeImages=true){
+    await saveSelected(false);
+
+    const p = currentProject();
+    const payload = {
+      meta: { app:"novel_studio_single_file", version: 2, exportedAt: new Date().toISOString() },
+      project: p,
+      docs: state.docs,
+      entities: state.entities
+    };
+    const stamp = new Date().toISOString().slice(0,10);
+    const safeName = (p?.name || "novel").replace(/[^\w\u4e00-\u9fff\- ]+/g, "_").slice(0,40);
+    downloadBlob(`${safeName}_${includeImages ? "" : "noimg_"}${stamp}.json`, new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"}));
+    toast("已匯出 JSON（備份）");
+  }
+
+  async function importJSON(file){
+    const txt = await file.text();
+    let data;
+    try{ data = JSON.parse(txt); }catch{ toast("匯入失敗：JSON 格式不對"); return; }
+    const project = data.project;
+    if (!project || !project.id){ toast("匯入失敗：找不到 project"); return; }
+
+    await put("projects", project);
+
+    for (const d of (data.docs||[])) if (d?.id) await put("docs", d);
+    for (const e of (data.entities||[])) if (e?.id) await put("entities", e);
+
+    localStorage.setItem(LS_CUR, project.id);
+    state.projectId = project.id;
+    state.selected = {kind:null, id:null};
+    await loadAll();
+    toast("已匯入並合併");
+  }
+
+  function mdEscape(s){ return String(s||"").replace(/\r/g,""); }
+
+  async function exportManuscriptMarkdown(){
+    await saveSelected(false);
+    const p = currentProject();
+    const chapters = state.docs.filter(d => d.type==="chapter").sort(sortByPosThenTime);
+    const scenes = state.docs.filter(d => d.type==="scene").sort(sortByPosThenTime);
+
+    let out = `# ${mdEscape(p?.name || "（未命名小說）")}\n\n`;
+    if (p?.logline) out += `> ${mdEscape(p.logline)}\n\n`;
+    out += `---\n\n`;
+
+    if (!chapters.length){
+      out += `（尚無章節）\n`;
+    } else {
+      for (const ch of chapters){
+        out += `## ${mdEscape(ch.title || "（未命名章節）")}\n\n`;
+        if ((ch.content||"").trim()) out += `${mdEscape(ch.content)}\n\n`;
+        const kids = scenes.filter(s => s.parentId===ch.id).sort(sortByPosThenTime);
+        for (const sc of kids){
+          out += `### ${mdEscape(sc.title || "（未命名場景）")}\n\n`;
+          out += `${mdEscape(sc.content || "")}\n\n`;
+          const sp = sc.prompts || {};
+          const hasPrompt = (sc.shotlist||"").trim() || (sp.comic||"").trim() || (sp.animation||"").trim() || (sp.style||"").trim() || (sp.negative||"").trim();
+          if (hasPrompt){
+            out += `**[PROMPT]**\n\n`;
+            if ((sp.style||"").trim()) out += `- Style: ${mdEscape(sp.style)}\n`;
+            if ((sp.comic||"").trim()) out += `- Comic: ${mdEscape(sp.comic)}\n`;
+            if ((sp.animation||"").trim()) out += `- Animation: ${mdEscape(sp.animation)}\n`;
+            if ((sp.negative||"").trim()) out += `- Negative: ${mdEscape(sp.negative)}\n`;
+            if ((sc.shotlist||"").trim()) out += `\n**Shots/Panels:**\n\n${mdEscape(sc.shotlist)}\n`;
+            out += `\n\n`;
+          }
+        }
+        out += `---\n\n`;
+      }
+    }
+
+    const stamp = new Date().toISOString().slice(0,10);
+    const safeName = (p?.name || "novel").replace(/[^\w\u4e00-\u9fff\- ]+/g, "_").slice(0,40);
+    downloadBlob(`${safeName}_manuscript_${stamp}.md`, new Blob([out], {type:"text/markdown;charset=utf-8"}));
+    toast("已匯出稿件 Markdown");
+  }
+
+
+  function csvEscape(v){
+    const s = String(v ?? "");
+    if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
+    return s;
+  }
+
+  function parseShotItems(text){
+    const lines = String(text||"").replace(/\r/g,"").split("\n");
+    const items = [];
+    let cur = "";
+    const push = () => { if (cur.trim()) items.push(cur.trim()); cur=""; };
+    for (const line of lines){
+      const t = line.trim();
+      if (!t){ push(); continue; }
+      // New panel/shot marker starts a new item (when current already has content)
+      if (cur.trim() && /^\s*(panel|shot)\s*\d+\s*[:：]/i.test(line)){
+        push();
+        cur = line;
+      } else {
+        cur += (cur ? "\n" : "") + line;
+      }
+    }
+    push();
+    // If user wrote everything in one block, fall back to line items
+    if (items.length <= 1 && lines.filter(x=>x.trim()).length >= 2){
+      return lines.filter(x=>x.trim()).map(x=>x.trim());
+    }
+    return items;
+  }
+
+  function buildCharacterTokenMap(){
+    const map = new Map(); // token -> entity
+    for (const e of state.entities.filter(x=>x.kind==="character")){
+      const tok = (e.fields?.token || `[CHAR:${e.title||"角色"}]`).trim();
+      map.set(tok, e);
+    }
+    return map;
+  }
+
+  function collectDocText(d){
+    const sp = d.prompts || {};
+    return [
+      d.title||"",
+      d.content||"",
+      d.shotlist||"",
+      sp.style||"",
+      sp.comic||"",
+      sp.animation||"",
+      sp.negative||""
+    ].join("\n");
+  }
+
+  function findCharactersInText(text, tokenMap){
+    const found = new Map(); // id->entity
+    const s = String(text||"");
+    for (const [tok, ent] of tokenMap.entries()){
+      if (tok && s.includes(tok)) found.set(ent.id, ent);
+    }
+    // also support default [CHAR:Name] pattern
+    const re = /\[CHAR:([^\]]+)\]/g;
+    let m;
+    while ((m = re.exec(s))){
+      const name = (m[1]||"").trim();
+      const ent = state.entities.find(x=>x.kind==="character" && (x.title||"").trim()===name);
+      if (ent) found.set(ent.id, ent);
+    }
+    return Array.from(found.values());
+  }
+
+  function buildCharacterBlock(chars){
+    if (!chars.length) return "";
+    let out = "";
+    for (const c of chars){
+      const f = c.fields || {};
+      const tok = (f.token || `[CHAR:${c.title||"角色"}]`).trim();
+      const ident = (f.identityPrompt || "").trim();
+      const style = (f.stylePrompt || "").trim();
+      const neg = (f.negativePrompt || "").trim();
+      out += `- ${mdEscape(c.title||"角色")} ${mdEscape(tok)}\n`;
+      if (ident) out += `  - Identity: ${mdEscape(ident)}\n`;
+      if (style) out += `  - Style: ${mdEscape(style)}\n`;
+      if (neg) out += `  - Negative: ${mdEscape(neg)}\n`;
+      if (f.imageUrl) out += `  - Ref URL: ${mdEscape(f.imageUrl)}\n`;
+      else if (f.imageData) out += `  - Ref: embedded image\n`;
+    }
+    return out;
+  }
+
+  async function exportStoryboardMarkdown(){
+    await saveSelected(false);
+    const p = currentProject();
+    const chapters = state.docs.filter(d=>d.type==="chapter").sort(sortByPosThenTime);
+    const scenes = state.docs.filter(d=>d.type==="scene").sort(sortByPosThenTime);
+    const tokenMap = buildCharacterTokenMap();
+
+    let out = `# ${mdEscape(p?.name || "（未命名小說）")} · 漫畫分鏡腳本\n\n`;
+    out += `> 產生時間：${new Date().toISOString()}\n\n---\n\n`;
+
+    for (const ch of chapters){
+      out += `## ${mdEscape(ch.title || "（未命名章節）")}\n\n`;
+      const kids = scenes.filter(s=>s.parentId===ch.id).sort(sortByPosThenTime);
+
+      if (!kids.length){
+        out += `（此章尚無場景）\n\n`;
+        continue;
+      }
+
+      for (const sc of kids){
+        const sp = sc.prompts || {};
+        const scText = collectDocText(sc);
+        const chars = findCharactersInText(scText, tokenMap);
+
+        out += `### ${mdEscape(sc.title || "（未命名場景）")}\n\n`;
+        if ((sc.content||"").trim()) out += `${mdEscape(sc.content)}\n\n`;
+
+        if (chars.length){
+          out += `**角色（檢出）**\n\n`;
+          out += buildCharacterBlock(chars) + `\n`;
+        }
+
+        const hasPrompt = (sc.shotlist||"").trim() || (sp.comic||"").trim() || (sp.animation||"").trim() || (sp.style||"").trim() || (sp.negative||"").trim();
+        if (hasPrompt){
+          out += `**場景 Prompt（建議組合）**\n\n`;
+          if ((sp.style||"").trim()) out += `- Scene Style: ${mdEscape(sp.style)}\n`;
+          if ((sp.comic||"").trim()) out += `- Comic: ${mdEscape(sp.comic)}\n`;
+          if ((sp.animation||"").trim()) out += `- Animation: ${mdEscape(sp.animation)}\n`;
+          if ((sp.negative||"").trim()) out += `- Negative: ${mdEscape(sp.negative)}\n`;
+          out += `\n`;
+        }
+
+        const items = parseShotItems(sc.shotlist||"");
+        if (items.length){
+          out += `**Panels / Shots**\n\n`;
+          let i=1;
+          for (const it of items){
+            const line = mdEscape(it).replace(/\n/g, "  \n");
+            out += `${i}. ${line}\n`;
+            i++;
+          }
+          out += `\n`;
+        } else {
+          out += `（未填分鏡/鏡頭）\n\n`;
+        }
+
+        out += `---\n\n`;
+      }
+    }
+
+    const stamp = new Date().toISOString().slice(0,10);
+    const safeName = (p?.name || "novel").replace(/[^\w\u4e00-\u9fff\- ]+/g, "_").slice(0,40);
+    downloadBlob(`${safeName}_storyboard_${stamp}.md`, new Blob([out], {type:"text/markdown;charset=utf-8"}));
+    toast("已匯出分鏡 Markdown");
+  }
+
+  async function exportShotlistCSV(){
+    await saveSelected(false);
+    const p = currentProject();
+    const chapters = state.docs.filter(d=>d.type==="chapter").sort(sortByPosThenTime);
+    const scenes = state.docs.filter(d=>d.type==="scene").sort(sortByPosThenTime);
+    const tokenMap = buildCharacterTokenMap();
+
+    let csv = [
+      "Chapter,Scene,Index,Type,Description,Characters,SceneStyle,ComicPrompt,AnimationPrompt,NegativePrompt"
+    ].join(",") + "\n";
+
+    for (const ch of chapters){
+      const kids = scenes.filter(s=>s.parentId===ch.id).sort(sortByPosThenTime);
+      for (const sc of kids){
+        const sp = sc.prompts || {};
+        const scText = collectDocText(sc);
+        const chars = findCharactersInText(scText, tokenMap).map(x=>x.title||"角色").join(" / ");
+
+        const items = parseShotItems(sc.shotlist||"");
+        if (!items.length){
+          csv += [
+            csvEscape(ch.title||""), csvEscape(sc.title||""), "0", "none",
+            csvEscape("（未填分鏡/鏡頭）"),
+            csvEscape(chars),
+            csvEscape(sp.style||""), csvEscape(sp.comic||""), csvEscape(sp.animation||""), csvEscape(sp.negative||"")
+          ].join(",") + "\n";
+        } else {
+          let i=1;
+          for (const it of items){
+            const desc = String(it||"").replace(/\s+/g," ").trim();
+            const typ = /^\s*panel/i.test(it) ? "panel" : (/^\s*shot/i.test(it) ? "shot" : "item");
+            csv += [
+              csvEscape(ch.title||""), csvEscape(sc.title||""), String(i), typ,
+              csvEscape(desc),
+              csvEscape(chars),
+              csvEscape(sp.style||""), csvEscape(sp.comic||""), csvEscape(sp.animation||""), csvEscape(sp.negative||"")
+            ].join(",") + "\n";
+            i++;
+          }
+        }
+      }
+    }
+
+    const stamp = new Date().toISOString().slice(0,10);
+    const safeName = (p?.name || "novel").replace(/[^\w\u4e00-\u9fff\- ]+/g, "_").slice(0,40);
+    downloadBlob(`${safeName}_shotlist_${stamp}.csv`, new Blob([csv], {type:"text/csv;charset=utf-8"}));
+    toast("已匯出鏡頭表 CSV");
+  }
+
+  async function exportPromptPack(){
+    await saveSelected(false);
+    const p = currentProject();
+    const chapters = state.docs.filter(d=>d.type==="chapter").sort(sortByPosThenTime);
+    const scenes = state.docs.filter(d=>d.type==="scene").sort(sortByPosThenTime);
+    const tokenMap = buildCharacterTokenMap();
+
+    const characters = state.entities.filter(e=>e.kind==="character").map(e=>{
+      const f = e.fields || {};
+      return {
+        id: e.id,
+        name: e.title||"角色",
+        token: (f.token || `[CHAR:${e.title||"角色"}]`).trim(),
+        identityPrompt: (f.identityPrompt||"").trim(),
+        stylePrompt: (f.stylePrompt||"").trim(),
+        negativePrompt: (f.negativePrompt||"").trim(),
+        modelHint: (f.modelHint||"").trim(),
+        imageUrl: (f.imageUrl||"").trim(),
+        hasEmbeddedImage: !!(f.imageData)
+      };
+    });
+
+    const scenePacks = [];
+    for (const ch of chapters){
+      const kids = scenes.filter(s=>s.parentId===ch.id).sort(sortByPosThenTime);
+      for (const sc of kids){
+        const sp = sc.prompts || {};
+        const scText = collectDocText(sc);
+        const chars = findCharactersInText(scText, tokenMap).map(c=>c.id);
+
+        scenePacks.push({
+          chapterTitle: ch.title||"",
+          sceneTitle: sc.title||"",
+          content: sc.content||"",
+          prompts: {
+            style: sp.style||"",
+            comic: sp.comic||"",
+            animation: sp.animation||"",
+            negative: sp.negative||""
+          },
+          panels: parseShotItems(sc.shotlist||""),
+          characterIds: chars
+        });
+      }
+    }
+
+    const payload = {
+      meta: { app:"novel_studio_prompt_pack", exportedAt: new Date().toISOString() },
+      project: { id: p?.id, name: p?.name, genre: p?.genre, logline: p?.logline, pov: p?.pov, tense: p?.tense, theme: p?.theme },
+      characters,
+      scenes: scenePacks
+    };
+
+    const stamp = new Date().toISOString().slice(0,10);
+    const safeName = (p?.name || "novel").replace(/[^\w\u4e00-\u9fff\- ]+/g, "_").slice(0,40);
+    downloadBlob(`${safeName}_promptpack_${stamp}.json`, new Blob([JSON.stringify(payload, null, 2)], {type:"application/json;charset=utf-8"}));
+    toast("已匯出 Prompt Pack");
+  }
+
+  function makeConsistencyReport(){
+    const p = currentProject();
+    const tokenMap = buildCharacterTokenMap();
+    const chars = state.entities.filter(e=>e.kind==="character");
+    const docs = state.docs.filter(d=>d.type==="scene" || d.type==="chapter" || d.type==="outline" || d.type==="research");
+    const suspiciousRe = /(改為|換成|變成|染|短髮|長髮|金髮|黑髮|白髮|紅髮|藍髮|綠髮|紫髮|瞳|眼睛|年齡|變老|變年輕|瘦|胖|身高|穿著|衣服|服裝|髮色|髮型)/;
+
+    let out = `# ${mdEscape(p?.name || "（未命名小說）")} · 角色一致性檢查\n\n`;
+    out += `> 產生時間：${new Date().toISOString()}\n\n`;
+    out += `檢查內容：\n- 角色是否有「Identity Prompt」\n- 是否有參考圖（URL 或內嵌）\n- 場景/分鏡中是否出現「可能改動外觀」的詞（僅提示，不是判刑）\n\n---\n\n`;
+
+    for (const c of chars){
+      const f = c.fields || {};
+      const name = c.title||"角色";
+      const tok = (f.token || `[CHAR:${name}]`).trim();
+      const ident = (f.identityPrompt||"").trim();
+      const hasRef = !!((f.imageUrl||"").trim() || f.imageData);
+
+      out += `## ${mdEscape(name)}\n\n`;
+      out += `- Token: ${mdEscape(tok)}\n`;
+      out += `- Identity Prompt: ${ident ? "✅" : "⚠️（空的）"}\n`;
+      out += `- 參考圖：${hasRef ? "✅" : "⚠️（沒有，容易漂）"}\n\n`;
+
+      // Find referenced docs
+      const hits = [];
+      for (const d of docs){
+        const text = collectDocText(d);
+        const refs = findCharactersInText(text, tokenMap);
+        if (refs.some(x=>x.id===c.id)){
+          // suspicious?
+          const m = text.match(suspiciousRe);
+          hits.push({ doc:d, suspicious: !!m, match: m ? m[0] : "" });
+        }
+      }
+
+      if (!hits.length){
+        out += `（尚未在任何文件中檢出此角色 token）\n\n---\n\n`;
+        continue;
+      }
+
+      out += `**出現位置**\n\n`;
+      for (const h of hits.slice(0, 60)){
+        const label = `${DocTypeLabel[h.doc.type]||h.doc.type}：${h.doc.title||"(未命名)"}`;
+        out += `- ${mdEscape(label)}${h.suspicious ? `  ⚠️ 可能有外觀改動詞：${mdEscape(h.match)}` : ""}\n`;
+      }
+      if (hits.length > 60) out += `- …（共 ${hits.length} 筆，已省略）\n`;
+      out += `\n---\n\n`;
+    }
+
+    out += `## 建議\n\n`;
+    out += `1. 角色 Identity Prompt 寫「外觀固定資訊」，場景 Prompt 寫「情節/鏡頭」，不要每次重寫外貌。\n`;
+    out += `2. 參考圖優先用 URL 或壓縮後內嵌，並定期匯出 JSON（不含圖片）當日備份。\n`;
+    out += `3. 若某場景真的要換裝/變身，建議你在場景 Prompt 明確標註「OVERRIDE」並記錄原因，避免後面忘記。\n`;
+
+    return out;
+  }
+
+  async function runConsistencyCheck(){
+    const md = makeConsistencyReport();
+    $("consistencyText").textContent = md;
+    $("consistencyModal").showModal();
+    // stash for download
+    state._lastConsistencyMD = md;
+  }
+
+  function openReadingWindow(){
+    const sel = state.selected;
+    if (sel.kind !== "doc"){ toast("閱讀模式只開稿件/筆記（文件）。"); return; }
+    const doc = docById(sel.id);
+    if (!doc){ toast("先選一個文件。"); return; }
+    const p = currentProject();
+    const w = window.open("", "_blank");
+    const safe = escapeHtml(doc.content||"").replace(/\n/g,"<br>");
+    w.document.write(`
+      <meta charset="utf-8">
+      <title>${escapeHtml(doc.title||"閱讀")}</title>
+      <body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:#0b0f14;color:#e7eef7;line-height:1.75">
+        <div style="max-width:900px;margin:0 auto;padding:22px">
+          <div style="color:#8aa0b6;font-size:12px;margin-bottom:10px">${escapeHtml(p?.name||"")} · ${escapeHtml(DocTypeLabel[doc.type]||doc.type)} · ${escapeHtml(doc.status||"")}</div>
+          <h1 style="margin:0 0 12px 0">${escapeHtml(doc.title||"")}</h1>
+          <div style="font-family:ui-monospace,Menlo,monospace;background:rgba(18,24,36,.7);padding:14px;border-radius:14px;border:1px solid rgba(35,48,68,.85)">${safe}</div>
+        </div>
+      </body>
+    `);
+  }
+
+  async function openProjectModal(edit=false){
+    const p = edit ? currentProject() : null;
+    $("projectModalTitle").textContent = edit ? "編輯小說" : "新小說";
+    $("pName").value = p?.name || "";
+    $("pGenre").value = p?.genre || "";
+    $("pLogline").value = p?.logline || "";
+    $("pPOV").value = p?.pov || "";
+    $("pTense").value = p?.tense || "";
+    $("pTheme").value = p?.theme || "";
+    $("pCoverUrl").value = p?.coverUrl || "";
+    state._pendingCoverData = p?.coverData || "";
+    state._pendingCoverChanged = false;
+    const pv = $("pCoverPreview");
+    if (pv){ pv.src = (p?.coverUrl || p?.coverData || ""); }
+    $("projectModal").dataset.edit = edit ? "1" : "0";
+    $("projectModal").showModal();
+  }
+
+  async function saveProjectFromModal(){
+    const edit = $("projectModal").dataset.edit === "1";
+    const p = edit ? (currentProject() || {}) : { id: uid(), createdAt: now() };
+
+    p.name = $("pName").value.trim() || "未命名小說";
+    p.genre = $("pGenre").value.trim();
+    p.logline = $("pLogline").value.trim();
+    p.pov = $("pPOV").value.trim();
+    p.tense = $("pTense").value.trim();
+    p.theme = $("pTheme").value.trim();
+    p.coverUrl = $("pCoverUrl").value.trim();
+    if (state._pendingCoverChanged){
+      p.coverData = state._pendingCoverData || "";
+    } else if (p.coverUrl){
+      p.coverData = "";
+    }
+    p.updatedAt = now();
+
+    await put("projects", p);
+
+    if (!edit){
+      state.projectId = p.id;
+      localStorage.setItem(LS_CUR, p.id);
+
+      await put("docs", { id: uid(), projectId: p.id, type:"chapter", parentId:null, title:"第 1 章", content:"", tags:[], status:"Draft", goal: 0, prompts:{ comic:"", animation:"", style:"", negative:"" }, shotlist:"", pos: 1000, createdAt: now(), updatedAt: now() });
+      await put("docs", { id: uid(), projectId: p.id, type:"outline", parentId:null, title:"大綱卡：開場", content:"（世界現況、主角缺陷、導火線。）", tags:["開場"], status:"Draft", goal: 0, pos: 1100, createdAt: now(), updatedAt: now() });
+      await put("docs", { id: uid(), projectId: p.id, type:"research", parentId:null, title:"資料：設定/研究", content:"（你查到的東西、引用、靈感。）", tags:["研究"], status:"Draft", goal: 0, pos: 1200, createdAt: now(), updatedAt: now() });
+
+      await put("entities", {
+        id: uid(), projectId: p.id, kind:"character", title:"主角", tags:["主角"], status:"Draft",
+        fields:{ age:"", gender:"", appearance:"", personality:"", goal:"", fear:"", secret:"", arc:"", relationships:"" },
+        note:"（角色備忘：需求、缺陷、秘密、弧線。）",
+        createdAt: now(), updatedAt: now()
+      });
+
+      await put("entities", {
+        id: uid(), projectId: p.id, kind:"world", title:"世界規則：核心代價", tags:["規則","成本"], status:"Draft",
+        fields:{ category:"rule", scope:"全篇", rule:"", taboo:"", cost:"", glossary:"" },
+        note:"",
+        createdAt: now(), updatedAt: now()
+      });
+
+      await put("entities", {
+        id: uid(), projectId: p.id, kind:"timeline", title:"事件：開場事件", tags:["主線"], status:"Draft",
+        fields:{ date:"", location:"", participants:"", event:"", consequence:"" },
+        note:"",
+        createdAt: now(), updatedAt: now()
+      });
+
+      await put("entities", {
+        id: uid(), projectId: p.id, kind:"task", title:"任務：修稿清單", tags:["流程"], status:"Todo",
+        fields:{ priority:"P2", due:"", linked:"" },
+        note:"（把修稿拆成步驟：節奏、衝突、伏筆、人物動機。）",
+        createdAt: now(), updatedAt: now()
+      });
+    }
+
+    $("projectModal").close();
+    await loadAll();
+    toast(edit ? "已更新小說" : "已建立新小說");
+  }
+
+  // Snapshots
+  async function createSnapshot(){
+    const sel = state.selected;
+    const key = itemKey(sel);
+    if (!key){ toast("先選一個項目。"); return; }
+    await saveSelected(false);
+
+    const payload = sel.kind === "doc" ? docById(sel.id) : entityById(sel.id);
+    if (!payload){ toast("找不到項目。"); return; }
+
+    const snap = {
+      id: uid(),
+      itemKey: key,
+      title: (payload.title || payload.name || payload.title) || "（未命名）",
+      kind: sel.kind,
+      createdAt: now(),
+      payload: structuredClone(payload)
+    };
+    await put("snapshots", snap);
+    toast("已存快照");
+  }
+
+  async function openHistory(){
+    const sel = state.selected;
+    const key = itemKey(sel);
+    if (!key){ toast("先選一個項目。"); return; }
+
+    const snaps = (await getAll("snapshots")).filter(s => s.itemKey === key).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    const list = $("historyList");
+    if (!snaps.length){
+      list.innerHTML = `<div class="empty">沒有快照。你可以先按「存快照」。</div>`;
+    } else {
+      list.innerHTML = snaps.map(s => `
+        <div class="item">
+          <div class="top">
+            <h4>${escapeHtml(s.title || "快照")}</h4>
+            <span class="badge mono">${new Date(s.createdAt).toLocaleString("zh-Hant-TW",{hour12:false})}</span>
+          </div>
+          <div class="muted" style="margin-top:8px">點「還原」會用這份快照覆蓋現在的內容。</div>
+          <div style="height:10px"></div>
+          <div class="split">
+            <button class="btn" data-act="restore" data-id="${escapeHtml(s.id)}">還原</button>
+            <button class="btn-bad" data-act="delSnap" data-id="${escapeHtml(s.id)}">刪除快照</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    $("historyModal").dataset.itemKey = key;
+    $("historyModal").showModal();
+
+    list.onclick = async (e)=>{
+      const b = e.target.closest("button");
+      if (!b) return;
+      const act = b.dataset.act;
+      const id = b.dataset.id;
+      if (!act || !id) return;
+
+      if (act === "restore"){
+        if (!confirm("確定還原？會覆蓋目前內容。")) return;
+        const snap = (await getAll("snapshots")).find(x => x.id === id);
+        if (!snap){ toast("找不到快照"); return; }
+        if (sel.kind === "doc"){
+          await put("docs", snap.payload);
+        } else {
+          await put("entities", snap.payload);
+        }
+        await touchProject();
+        await loadProjectData();
+        toast("已還原");
+        $("historyModal").close();
+        renderAll();
+      }
+
+      if (act === "delSnap"){
+        if (!confirm("刪除此快照？")) return;
+        await del("snapshots", id);
+        toast("已刪除快照");
+        openHistory();
+      }
+    };
+  }
+
+  async function clearHistoryForSelected(){
+    const sel = state.selected;
+    const key = itemKey(sel);
+    if (!key) return;
+    const snaps = (await getAll("snapshots")).filter(s => s.itemKey === key);
+    for (const s of snaps) await del("snapshots", s.id);
+    toast("已清空快照");
+    openHistory();
+  }
+
+  // Search
+  const runSearchDebounced = debounce((force=false)=> runSearch(force), 220);
+
+  function runSearch(force=false){
+    const q = (state.globalSearchQuery || "").trim().toLowerCase();
+    if (!q && !force){
+      // render mid for current tab
+      renderMidPane();
+      return;
+    }
+    if (!q){
+      renderMidPane();
+      return;
+    }
+
+    $("midTitle").textContent = "搜尋結果";
+    const docs = state.docs.filter(d => ([d.title,d.content,(d.tags||[]).join(",")].join(" ").toLowerCase()).includes(q));
+    const ents = state.entities.filter(e => ([e.title,e.note,(e.tags||[]).join(","), JSON.stringify(e.fields||{})].join(" ").toLowerCase()).includes(q));
+
+    $("midPane").innerHTML = `
+      <div class="muted">關鍵字：<b>${escapeHtml(q)}</b>（文件 ${docs.length} / 條目 ${ents.length}）</div>
+      <div style="height:10px"></div>
+
+      <div class="item">
+        <div class="top"><h4>文件（稿件/大綱/資料）</h4><span class="badge mono">${docs.length}</span></div>
+        <div style="height:10px"></div>
+        <div class="list">${docs.length ? docs.map(docCardHTML).join("") : `<div class="empty">（無）</div>`}</div>
+      </div>
+
+      <div class="item">
+        <div class="top"><h4>條目（角色/世界觀/時間線/任務）</h4><span class="badge mono">${ents.length}</span></div>
+        <div style="height:10px"></div>
+        <div class="list">${ents.length ? ents.map(entityCardHTML).join("") : `<div class="empty">（無）</div>`}</div>
+      </div>
+    `;
+  }
+
+  // Templates
+  async function applyTemplateStarter(){
+    await createDoc("chapter", null, "第 1 章", "");
+    const ch = state.selected.kind === "doc" ? docById(state.selected.id) : null;
+    if (ch){
+      await createDoc("scene", ch.id, "場景：開場", "（你要讓讀者『非看不可』的第一個鉤子。）");
+      await createDoc("outline", null, "大綱卡：主線", "- 目標：\n- 阻礙：\n- 代價：\n- 反轉：");
+      await createDoc("research", null, "資料：名詞/設定", "（名詞、參考資料、靈感剪貼簿。）");
+    }
+    await createEntity("character", "主角");
+    await createEntity("world", "世界規則：核心代價");
+    await createEntity("timeline", "事件：導火線");
+    await createEntity("task", "任務：修稿流程");
+    toast("已套用起手式模板");
+  }
+
+  async function applyTemplateSceneBeats(){
+    await createDoc("outline", null, "場景卡：目標/衝突/轉折/結果",
+`- 場景目標（角色想要什麼？）：
+- 阻礙/衝突（誰/什麼擋住他？）：
+- 轉折（事情變糟或變好，變化點是？）：
+- 結果（角色得到什麼/失去什麼？）：
+- 伏筆（留下什麼沒說完？）：`);
+    toast("已新增場景卡模板");
+  }
+
+  async function applyTemplateCharacterSheet(){
+    await createEntity("character", "新角色（模板）");
+    const ent = state.selected.kind==="entity" ? entityById(state.selected.id) : null;
+    if (ent){
+      ent.fields.goal = "（想要）";
+      ent.fields.fear = "（害怕）";
+      ent.fields.secret = "（秘密）";
+      ent.fields.arc = "（弧線）";
+      ent.note = "先填完這四個，你的角色會開始像人（至少像小說裡的人）。";
+      await put("entities", ent);
+      await loadProjectData();
+      renderAll();
+    }
+    toast("已新增角色卡模板");
+  }
+
+  async function applyTemplateWorldBible(){
+    await createEntity("world", "世界觀：規則/禁忌/成本（模板）");
+    const ent = state.selected.kind==="entity" ? entityById(state.selected.id) : null;
+    if (ent){
+      ent.fields.category = "rule";
+      ent.fields.rule = "（規則）";
+      ent.fields.taboo = "（禁忌/限制）";
+      ent.fields.cost = "（成本/代價）";
+      ent.fields.glossary = "（名詞簡釋）";
+      await put("entities", ent);
+      await loadProjectData();
+      renderAll();
+    }
+    toast("已新增世界觀規則模板");
+  }
+
+  async function applyTemplateTimelineEvent(){
+    await createEntity("timeline", "事件（模板）");
+    const ent = state.selected.kind==="entity" ? entityById(state.selected.id) : null;
+    if (ent){
+      ent.fields.date = "（時間）";
+      ent.fields.location = "（地點）";
+      ent.fields.participants = "（參與者）";
+      ent.fields.event = "（事件）";
+      ent.fields.consequence = "（後果）";
+      await put("entities", ent);
+      await loadProjectData();
+      renderAll();
+    }
+    toast("已新增事件模板");
+  }
+
+  async function applyTemplateTaskPipeline(){
+    await createEntity("task", "ToDo：補足主角動機");
+    await createEntity("task", "Doing：修第 1 章節奏");
+    await createEntity("task", "Done：確定世界規則與代價");
+    toast("已新增任務流程模板");
+  }
+
+  function wireEvents(){
+    $("tabs").addEventListener("click", (e)=>{
+      const t = e.target.closest(".tab");
+      if (!t) return;
+      state.tab = t.dataset.tab;
+      renderAll();
+      runSearchDebounced();
+    });
+
+    $("projectSelect").addEventListener("change", async (e)=>{
+      await saveSelected(false);
+      state.projectId = e.target.value;
+      localStorage.setItem(LS_CUR, state.projectId);
+      state.selected = {kind:null, id:null};
+      await loadProjectData();
+      renderAll();
+      toast("已切換小說");
+    });
+
+    $("btnNewProject").addEventListener("click", ()=> openProjectModal(false));
+    $("btnCloseProjectModal").addEventListener("click", ()=> $("projectModal").close());
+    $("btnSaveProject").addEventListener("click", saveProjectFromModal);
+
+    $("btnTemplates").addEventListener("click", ()=> $("tplModal").showModal());
+    $("btnCloseTpl").addEventListener("click", ()=> $("tplModal").close());
+
+    $("tplStarter").addEventListener("click", async ()=>{ $("tplModal").close(); await applyTemplateStarter(); });
+    $("tplSceneBeats").addEventListener("click", async ()=>{ $("tplModal").close(); await applyTemplateSceneBeats(); });
+    $("tplCharacterSheet").addEventListener("click", async ()=>{ $("tplModal").close(); await applyTemplateCharacterSheet(); });
+    $("tplWorldBible").addEventListener("click", async ()=>{ $("tplModal").close(); await applyTemplateWorldBible(); });
+    $("tplTimelineEvent").addEventListener("click", async ()=>{ $("tplModal").close(); await applyTemplateTimelineEvent(); });
+    $("tplTaskPipeline").addEventListener("click", async ()=>{ $("tplModal").close(); await applyTemplateTaskPipeline(); });
+
+    $("btnAbout").addEventListener("click", ()=> $("aboutModal").showModal());
+    $("btnCloseAbout").addEventListener("click", ()=> $("aboutModal").close());
+
+    $("btnImport").addEventListener("click", ()=> $("fileInput").click());
+    $("fileInput").addEventListener("change", async (e)=>{
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      await importJSON(f);
+      e.target.value = "";
+    });
+
+    $("btnExport").addEventListener("click", ()=> exportJSON(true));
+    $("btnExportNoImg").addEventListener("click", ()=> exportJSON(false));
+    
+  /***********************
+   * Reader (page-by-page)
+   ***********************/
+  const reader = {
+    scope: "all",        // all | chapter | current
+    chapterId: null,
+    pages: [],           // [{id, type, title, content, chapterId, chapterTitle}]
+    pageId: null,
+    fontSize: 16
+  };
+
+  function getChapters(){
+    return state.docs.filter(d=>d.type==="chapter").sort(sortByPosThenTime);
+  }
+  function getScenes(chapterId){
+    return state.docs.filter(d=>d.type==="scene" && d.parentId===chapterId).sort(sortByPosThenTime);
+  }
+
+  function buildReaderPages(){
+    const chapters = getChapters();
+    const pages = [];
+    const addDocPage = (doc, ch) => {
+      pages.push({
+        id: doc.id,
+        type: doc.type,
+        title: doc.title || "(未命名)",
+        content: doc.content || "",
+        chapterId: ch?.id || (doc.type==="chapter"? doc.id : doc.parentId),
+        chapterTitle: ch?.title || (doc.type==="chapter" ? (doc.title||"(未命名章節)") : "")
+      });
+    };
+
+    if (reader.scope === "current"){
+      const sel = state.selected;
+      if (sel.kind === "doc"){
+        const doc = docById(sel.id);
+        if (doc && (doc.type==="chapter" || doc.type==="scene" || doc.type==="outline" || doc.type==="research")){
+          const ch = doc.type==="scene" ? docById(doc.parentId) : (doc.type==="chapter" ? doc : null);
+          addDocPage(doc, ch);
+        }
+      }
+      reader.pages = pages;
+      return;
+    }
+
+    if (reader.scope === "chapter"){
+      const ch = chapters.find(c=>c.id===reader.chapterId) || chapters[0];
+      reader.chapterId = ch?.id || null;
+      if (!ch){ reader.pages = []; return; }
+
+      // chapter page first (even if empty, it's a natural divider)
+      addDocPage(ch, ch);
+      getScenes(ch.id).forEach(sc=> addDocPage(sc, ch));
+
+      reader.pages = pages;
+      return;
+    }
+
+    // all (whole book)
+    chapters.forEach(ch=>{
+      addDocPage(ch, ch);
+      getScenes(ch.id).forEach(sc=> addDocPage(sc, ch));
+    });
+
+    reader.pages = pages;
+  }
+
+  function setReaderFont(){
+    const wrap = document.querySelector("#readerModal .readerWrap");
+    if (!wrap) return;
+    wrap.style.setProperty("--readerSize", `${reader.fontSize}px`);
+    wrap.style.setProperty("--readerLine", reader.fontSize >= 18 ? "1.95" : "1.85");
+  }
+
+  function buildReaderChapterOptions(){
+    const sel = $("readerChapter");
+    const badge = $("readerChapterBadge");
+    if (!sel || !badge) return;
+
+    const chapters = getChapters();
+    sel.innerHTML = chapters.map(ch=>`<option value="${ch.id}">${escapeHtml(ch.title||"(未命名章節)")}</option>`).join("");
+
+    if (!reader.chapterId || !chapters.some(c=>c.id===reader.chapterId)){
+      // infer from selected doc if possible
+      const cur = (state.selected.kind==="doc") ? docById(state.selected.id) : null;
+      const inferred = cur?.type==="scene" ? cur.parentId : (cur?.type==="chapter" ? cur.id : null);
+      reader.chapterId = inferred && chapters.some(c=>c.id===inferred) ? inferred : (chapters[0]?.id || null);
+    }
+    if (reader.chapterId) sel.value = reader.chapterId;
+
+    const show = (reader.scope === "chapter");
+    sel.style.display = show ? "" : "none";
+    badge.style.display = show ? "" : "none";
+  }
+
+  function buildReaderPageOptions(){
+    const sel = $("readerPage");
+    if (!sel) return;
+    sel.innerHTML = reader.pages.map((p, i)=>{
+      const label = (p.type==="chapter")
+        ? `章：${p.title}`
+        : `場：${p.title || "(未命名場景)"}`;
+      return `<option value="${p.id}">${i+1}. ${escapeHtml(label)}</option>`;
+    }).join("");
+
+    if (!reader.pageId || !reader.pages.some(p=>p.id===reader.pageId)){
+      // default to selected doc if present
+      const cur = (state.selected.kind==="doc") ? docById(state.selected.id) : null;
+      const preferred = cur && reader.pages.some(p=>p.id===cur.id) ? cur.id : (reader.pages[0]?.id || null);
+      reader.pageId = preferred;
+    }
+    if (reader.pageId) sel.value = reader.pageId;
+  }
+
+  function readerInfo(){
+    const idx = reader.pages.findIndex(p=>p.id===reader.pageId);
+    const page = idx>=0 ? reader.pages[idx] : null;
+    return { idx, page, total: reader.pages.length };
+  }
+
+  function renderReader(){
+    const box = $("readerBody");
+    if (!box) return;
+
+    const { idx, page, total } = readerInfo();
+    $("btnPrevPage").disabled = !(idx > 0);
+    $("btnNextPage").disabled = !(idx >= 0 && idx < total - 1);
+
+    const head = `
+      <div class="readerHead">
+        <span class="badge mono">第 ${idx>=0 ? (idx+1) : "—"} / ${total || "—"} 頁</span>
+        ${page?.chapterTitle ? `<span class="badge">章：<b>${escapeHtml(page.chapterTitle)}</b></span>` : ``}
+        ${page?.type ? `<span class="badge">${escapeHtml(DocTypeLabel[page.type] || page.type)}</span>` : ``}
+      </div>
+    `;
+
+    if (!page){
+      box.innerHTML = head + `<div class="readerEmpty">沒有可閱讀的內容。先建立章節/場景，或切換到「目前選取」。</div>`;
+      return;
+    }
+
+    const title = escapeHtml(page.title || "(未命名)");
+    const meta = page.type==="scene" && page.chapterTitle
+      ? `隸屬章節：${escapeHtml(page.chapterTitle)}`
+      : (page.type==="chapter" ? "章節分隔頁" : "");
+
+    const content = escapeHtml(page.content || "").trim();
+    const body = content ? `<div class="readerText">${content}</div>`
+                         : `<div class="readerEmpty">這一頁目前是空的。你可以回去編輯器補內容。</div>`;
+
+    box.innerHTML = head + `
+      <div class="readerPaper">
+        <div class="readerTitle">${title}</div>
+        ${meta ? `<div class="readerMetaLine">${meta}</div>` : ``}
+        ${body}
+      </div>
+    `;
+    box.scrollTop = 0;
+  }
+
+  function openReaderModal(){
+    // save current edits first (without re-render and without toast)
+    saveSelected(false, false);
+
+    reader.scope = $("readerScope")?.value || "all";
+
+    buildReaderChapterOptions();
+    buildReaderPages();
+    buildReaderPageOptions();
+    setReaderFont();
+    renderReader();
+
+    $("readerModal").showModal();
+  }
+
+  function readerGo(delta){
+    const { idx } = readerInfo();
+    if (idx < 0) return;
+    const next = reader.pages[idx + delta];
+    if (!next) return;
+    reader.pageId = next.id;
+    $("readerPage").value = reader.pageId;
+    renderReader();
+  }
+
+  function openReaderPageInEditor(){
+    const { page } = readerInfo();
+    if (!page) return;
+    state.selected = { kind:"doc", id: page.id };
+    state.dirty = false;
+    $("readerModal").close();
+    renderAll();
+  }
+
+$("btnExportMD").addEventListener("click", exportManuscriptMarkdown);
+    $("btnExportStoryboard").addEventListener("click", exportStoryboardMarkdown);
+    $("btnExportPromptPack").addEventListener("click", exportPromptPack);
+    $("btnConsistency").addEventListener("click", runConsistencyCheck);
+    $("btnReader").addEventListener("click", openReaderModal);
+    $("btnPrint").addEventListener("click", ()=> window.print());
+
+    $("globalSearch").addEventListener("input", (e)=>{
+      state.globalSearchQuery = e.target.value;
+      runSearchDebounced();
+    });
+
+
+// Reader modal
+$("btnCloseReader").addEventListener("click", ()=> $("readerModal").close());
+$("btnPrevPage").addEventListener("click", ()=> readerGo(-1));
+$("btnNextPage").addEventListener("click", ()=> readerGo(1));
+$("btnReaderOpenInEditor").addEventListener("click", openReaderPageInEditor);
+
+$("readerScope").addEventListener("change", (e)=>{
+  reader.scope = e.target.value || "all";
+  buildReaderChapterOptions();
+  buildReaderPages();
+  reader.pageId = null;
+  buildReaderPageOptions();
+  renderReader();
+});
+
+$("readerChapter").addEventListener("change", (e)=>{
+  reader.chapterId = e.target.value || null;
+  buildReaderPages();
+  reader.pageId = null;
+  buildReaderPageOptions();
+  renderReader();
+});
+
+$("readerPage").addEventListener("change", (e)=>{
+  reader.pageId = e.target.value || null;
+  renderReader();
+});
+
+$("btnReaderSmaller").addEventListener("click", ()=>{
+  reader.fontSize = Math.max(12, (reader.fontSize||16) - 1);
+  setReaderFont(); renderReader();
+});
+$("btnReaderBigger").addEventListener("click", ()=>{
+  reader.fontSize = Math.min(26, (reader.fontSize||16) + 1);
+  setReaderFont(); renderReader();
+});
+
+window.addEventListener("keydown", (e)=>{
+  const dlg = $("readerModal");
+  if (!dlg || !dlg.open) return;
+  if (e.key === "ArrowLeft"){ e.preventDefault(); readerGo(-1); }
+  if (e.key === "ArrowRight"){ e.preventDefault(); readerGo(1); }
+  if (e.key === "Escape"){ dlg.close(); }
+});
+
+    $("midPane").addEventListener("click", (e)=>{
+      const card = e.target.closest("[data-kind][data-id]");
+      if (!card) return;
+      state.dirty = false; state.selected = { kind: card.dataset.kind, id: card.dataset.id };
+      renderAll();
+    });
+
+    // Left pane project banner actions (event delegation)
+    $("leftPane").addEventListener("click", (e)=>{
+      const t = e.target;
+      if (!t) return;
+      if (t.id === "btnEditProjectLeft"){ state.dirty = false; openProjectModal(true); }
+      if (t.id === "btnChangeCoverLeft"){ $("coverInput").click(); }
+    });
+
+    $("coverInput").addEventListener("change", async (ev)=>{
+      const file = (ev.target.files||[])[0];
+      if (!file) return;
+      const p = currentProject();
+      if (!p) return;
+      try{
+        const cfg = loadImgCfg();
+        const dataUrl = await compressImageToDataURL(file, { ...cfg, maxSide: Math.max(cfg.maxSide||768, 1024) });
+        p.coverData = dataUrl;
+        p.coverUrl = "";
+        p.updatedAt = now();
+        await put("projects", p);
+        state.projects = state.projects.map(x=>x.id===p.id ? p : x).sort(sortByUpdatedDesc);
+        toast("已更新封面");
+        renderAll();
+      }catch{
+        toast("封面處理失敗（瀏覽器限制）");
+      }finally{
+        ev.target.value = "";
+      }
+    });
+
+    // Project modal cover controls
+    $("pCoverFile").addEventListener("change", async (ev)=>{
+      const file = (ev.target.files||[])[0];
+      if (!file) return;
+      try{
+        const cfg = loadImgCfg();
+        const dataUrl = await compressImageToDataURL(file, { ...cfg, maxSide: Math.max(cfg.maxSide||768, 1024) });
+        state._pendingCoverData = dataUrl;
+        state._pendingCoverChanged = true;
+        $("pCoverUrl").value = "";
+        $("pCoverPreview").src = dataUrl;
+        toast("封面已載入（待儲存）");
+      }catch{
+        toast("封面載入失敗");
+      }finally{
+        ev.target.value = "";
+      }
+    });
+
+    $("pCoverUrl").addEventListener("input", ()=>{
+      const url = $("pCoverUrl").value.trim();
+      if (url){
+        $("pCoverPreview").src = url;
+        state._pendingCoverChanged = false;
+      } else {
+        $("pCoverPreview").src = state._pendingCoverData || "";
+      }
+    });
+
+    $("btnClearCover").addEventListener("click", ()=>{
+      $("pCoverUrl").value = "";
+      $("pCoverPreview").src = "";
+      state._pendingCoverData = "";
+      state._pendingCoverChanged = true;
+    });
+
+    $("leftCard").addEventListener("click", async (e)=>{
+      const a = e.target.closest("button");
+      if (!a) return;
+
+      if (a.id === "btnAddChapter"){ await createDoc("chapter", null, "新章節", ""); return; }
+      if (a.id === "btnAddScene"){
+        const sel = state.selected;
+        let ch = null;
+        if (sel.kind === "doc"){
+          const cur = docById(sel.id);
+          if (cur?.type==="chapter") ch = cur;
+          if (cur?.type==="scene") ch = docById(cur.parentId);
+        }
+        if (!ch) ch = state.docs.find(d=>d.type==="chapter") || null;
+        if (!ch){ toast("先建立章節。"); return; }
+        await createDoc("scene", ch.id, "新場景", ""); return;
+      }
+      if (a.id === "btnAddOutline"){ await createDoc("outline", null, "新大綱卡", ""); return; }
+      if (a.id === "btnAddResearch"){ await createDoc("research", null, "新資料筆記", ""); return; }
+
+      if (a.id === "btnAddCharacter"){ await createEntity("character", "新角色"); return; }
+      if (a.id === "btnAddWorld"){ await createEntity("world", "新世界觀條目"); return; }
+      if (a.id === "btnAddEvent"){ await createEntity("timeline", "新事件"); return; }
+      if (a.id === "btnAddTask"){ await createEntity("task", "新任務"); return; }
+
+      if (a.id === "btnDeleteProject"){
+        const p = currentProject();
+        if (!p) return;
+        if (!confirm(`確定刪除「${p.name}」？不可復原。`)) return;
+        const pid = p.id;
+        const docs = state.docs.filter(d => d.projectId===pid);
+        const ents = state.entities.filter(x => x.projectId===pid);
+        for (const d of docs) await del("docs", d.id);
+        for (const en of ents) await del("entities", en.id);
+        await del("projects", pid);
+        toast("已刪除小說");
+        state.selected = {kind:null, id:null};
+        await loadAll();
+        return;
+      }
+
+      if (a.id === "btnWipeAll"){
+        if (!confirm("確定清空全部資料？不可復原。")) return;
+        indexedDB.deleteDatabase(DB_NAME);
+        localStorage.removeItem(LS_CUR);
+        toast("已清空（重整頁面後生效）");
+        setTimeout(()=>location.reload(), 600);
+        return;
+      }
+
+      const act = a.dataset.act;
+      const id = a.dataset.id;
+      if (act === "openDoc" && id){ state.selected = {kind:"doc", id}; renderAll(); return; }
+      if (act === "addScene" && id){ await createDoc("scene", id, "新場景", ""); return; }
+    });
+
+    $("btnAddPrimary").addEventListener("click", async ()=>{
+      if (state.tab === "manuscript"){
+        if (confirm("新增章節？按『確定』=章節，『取消』=場景")){
+          await createDoc("chapter", null, "新章節", "");
+        } else {
+          let ch = state.docs.find(d=>d.type==="chapter");
+          if (!ch){ toast("先建立章節。"); return; }
+          await createDoc("scene", ch.id, "新場景", "");
+        }
+        return;
+      }
+      if (state.tab === "outline"){ await createDoc("outline", null, "新大綱卡", ""); return; }
+      if (state.tab === "research"){ await createDoc("research", null, "新資料筆記", ""); return; }
+      if (state.tab === "characters"){ await createEntity("character", "新角色"); return; }
+      if (state.tab === "world"){ await createEntity("world", "新世界觀條目"); return; }
+      if (state.tab === "timeline"){ await createEntity("timeline", "新事件"); return; }
+      if (state.tab === "tasks"){ await createEntity("task", "新任務"); return; }
+    });
+
+    $("btnQuickSave").addEventListener("click", ()=> saveSelected(true, true));
+    $("btnSnapshot").addEventListener("click", createSnapshot);
+    $("btnHistory").addEventListener("click", openHistory);
+
+    $("btnCloseHistory").addEventListener("click", ()=> $("historyModal").close());
+
+    $("btnCloseConsistency").addEventListener("click", ()=> $("consistencyModal").close());
+    $("btnCopyConsistency").addEventListener("click", async ()=>{
+      try{ await navigator.clipboard.writeText($("consistencyText").textContent || ""); toast("已複製"); }
+      catch{ toast("複製失敗（瀏覽器限制）"); }
+    });
+    $("btnDownloadConsistency").addEventListener("click", ()=>{
+      const p = currentProject();
+      const stamp = new Date().toISOString().slice(0,10);
+      const safeName = (p?.name || "novel").replace(/[^\w\u4e00-\u9fff\- ]+/g, "_").slice(0,40);
+      const md = state._lastConsistencyMD || ($("consistencyText").textContent || "");
+      downloadBlob(`${safeName}_consistency_${stamp}.md`, new Blob([md], {type:"text/markdown;charset=utf-8"}));
+      toast("已下載報告");
+    });
+    $("btnClearHistory").addEventListener("click", clearHistoryForSelected);
+
+    window.addEventListener("keydown", (e)=>{
+      const isMac = navigator.platform.toLowerCase().includes("mac");
+      const mod = isMac ? e.metaKey : e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "s"){
+        e.preventDefault();
+        saveSelected(true);
+      }
+    });
+  }
+
+  (async () => {
+    try{
+      db = await openDB();
+      wireEvents();
+      await loadAll();
+    }catch(err){
+      console.error(err);
+      alert("啟動失敗：你的瀏覽器可能不支援 IndexedDB（或被禁止）。\n\n錯誤：" + (err?.message || err));
+    }
+  })();
+
+})();
+</script>
+</body>
+</html>

@@ -512,6 +512,7 @@
       <button class="btn-good" id="btnExportStoryboard">匯出分鏡 MD</button>
       <button class="btn" id="btnExportPromptPack">匯出 Prompt Pack</button>
       <button class="btn-warn" id="btnConsistency">一致性檢查</button>
+      <button class="btn-primary" id="btnAutoWrite" title="依照大綱與角色自動產生草稿">自動寫作</button>
       <button class="btn" id="btnReader" title="像讀書一樣逐頁閱讀稿件">閱讀</button>
       <button class="btn-warn" id="btnPrint">列印/存 PDF</button>
       <button class="btn-bad" id="btnAbout">說明</button>
@@ -591,6 +592,26 @@
 
 <input id="fileInput" type="file" accept="application/json" hidden />
 <input id="coverInput" type="file" accept="image/*" hidden />
+<dialog id="autoWriteModal">
+  <div class="modal-head"><b>自動寫作（本機草稿生成）</b><button class="btn" id="btnCloseAutoWrite">關閉</button></div>
+  <div class="modal-body">
+    <div class="hint">此功能會依據目前稿件、角色與世界觀，產生一段可直接貼回編輯器的草稿。建議先選取「章節」或「場景」。</div>
+    <label>目標長度</label>
+    <select id="awLength"><option value="short">短（約 300-500 字）</option><option value="medium" selected>中（約 700-1000 字）</option><option value="long">長（約 1200-1800 字）</option></select>
+    <label>風格</label>
+    <input id="awStyle" placeholder="例如：懸疑、第一人稱、節奏快、電影感對白" />
+    <label>必含要點（每行一點）</label>
+    <textarea id="awMust" placeholder="例如：&#10;- 主角在雨夜見到失蹤者&#10;- 必須埋下紅鑰匙伏筆&#10;- 結尾停在反轉前一秒"></textarea>
+    <label>產出預覽</label>
+    <textarea id="awOutput" class="noteBox" placeholder="產出的草稿會顯示在這裡"></textarea>
+  </div>
+  <div class="modal-foot">
+    <button class="btn" id="btnAutoWriteGenerate">產生草稿</button>
+    <button class="btn-good" id="btnAutoWriteApply">覆蓋目前稿件</button>
+    <button class="btn-primary" id="btnAutoWriteAppend">附加到稿件尾端</button>
+  </div>
+</dialog>
+
 <div class="toast" id="toast"></div>
 
 <!-- Project Modal -->
@@ -2947,7 +2968,54 @@ function readFileAsDataURL(file){
     toast("已新增任務流程模板");
   }
 
-  function wireEvents(){
+
+  function buildAutoWriteDraft(){
+    const sel = state.selected;
+    const doc = (sel.kind==="doc") ? docById(sel.id) : null;
+    if (!doc){ toast("請先選一份稿件（章節/場景）"); return ""; }
+
+    const p = currentProject();
+    const chars = state.entities.filter(e=>e.projectId===state.currentProjectId && e.type==="character").slice(0,5).map(c=>c.name).filter(Boolean);
+    const worlds = state.entities.filter(e=>e.projectId===state.currentProjectId && e.type==="world").slice(0,4).map(w=>w.name).filter(Boolean);
+    const must = ($("awMust").value||"").split(/\n+/).map(x=>x.replace(/^[-•\s]+/,"").trim()).filter(Boolean);
+    const style = $("awStyle").value.trim() || "敘事清晰、可直接修稿";
+    const length = $("awLength").value;
+    const lenMap = { short: 2, medium: 4, long: 7 };
+    const para = lenMap[length] || 4;
+
+    const title = doc.title || "未命名稿件";
+    const lead = [
+      `【作品】${p?.name||"未命名小說"}`,
+      `【目標稿件】${title}（${DocTypeLabel[doc.type]||doc.type}）`,
+      chars.length ? `【主要角色】${chars.join("、")}` : "",
+      worlds.length ? `【世界觀關鍵詞】${worlds.join("、")}` : "",
+      `【風格】${style}`
+    ].filter(Boolean).join("\n");
+
+    const outline = must.length ? must : ["建立場景與目標", "推進衝突", "做出選擇與代價", "以懸念或轉折收尾"];
+    const base = (doc.content||"").trim();
+    const lines = [lead, "", "—— 自動草稿 ——"];
+    for(let i=0;i<para;i++){
+      const beat = outline[i % outline.length];
+      const ref = chars[i % (chars.length||1)] || "主角";
+      lines.push(`第${i+1}段｜${beat}`);
+      lines.push(`${ref}在此段落中面對新的訊息與阻力，行動帶來可見後果。敘事需具體呈現感官細節、心理張力與場景互動，避免空泛摘要。`);
+      lines.push("");
+    }
+    if (base){
+      lines.push("（承接既有內容線索）");
+      lines.push(base.slice(0,240) + (base.length>240?"……":""));
+    }
+    return lines.join("\n");
+  }
+
+  function openAutoWriteModal(){
+    saveSelected(false, false);
+    $("awOutput").value = "";
+    $("autoWriteModal").showModal();
+  }
+
+function wireEvents(){
     $("tabs").addEventListener("click", (e)=>{
       const t = e.target.closest(".tab");
       if (!t) return;
@@ -3192,6 +3260,7 @@ $("btnExportMD").addEventListener("click", exportManuscriptMarkdown);
     $("btnExportStoryboard").addEventListener("click", exportStoryboardMarkdown);
     $("btnExportPromptPack").addEventListener("click", exportPromptPack);
     $("btnConsistency").addEventListener("click", runConsistencyCheck);
+    $("btnAutoWrite").addEventListener("click", openAutoWriteModal);
     $("btnReader").addEventListener("click", openReaderModal);
     $("btnPrint").addEventListener("click", ()=> window.print());
 
@@ -3200,6 +3269,33 @@ $("btnExportMD").addEventListener("click", exportManuscriptMarkdown);
       runSearchDebounced();
     });
 
+
+
+$("btnCloseAutoWrite").addEventListener("click", ()=> $("autoWriteModal").close());
+$("btnAutoWriteGenerate").addEventListener("click", ()=>{
+  const text = buildAutoWriteDraft();
+  if (!text) return;
+  $("awOutput").value = text;
+  toast("已產生草稿，可覆蓋或附加");
+});
+$("btnAutoWriteApply").addEventListener("click", ()=>{
+  const out = $("awOutput").value.trim();
+  if (!out){ toast("請先產生草稿"); return; }
+  const sel = state.selected;
+  const doc = (sel.kind==="doc") ? docById(sel.id) : null;
+  if (!doc){ toast("請先選一份稿件"); return; }
+  $("editor").value = out;
+  state.dirty = true;
+  saveSelected(true, true);
+});
+$("btnAutoWriteAppend").addEventListener("click", ()=>{
+  const out = $("awOutput").value.trim();
+  if (!out){ toast("請先產生草稿"); return; }
+  const cur = $("editor").value || "";
+  $("editor").value = cur ? `${cur}\n\n${out}` : out;
+  state.dirty = true;
+  saveSelected(true, true);
+});
 
 // Reader modal
 $("btnCloseReader").addEventListener("click", ()=> $("readerModal").close());
